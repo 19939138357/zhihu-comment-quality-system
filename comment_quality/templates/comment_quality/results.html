@@ -1,0 +1,510 @@
+<!-- comment_quality/templates/comment_quality/results.html -->
+{% extends 'comment_quality/base.html' %}
+
+{% block title %}批量预测结果 - {{ batch_task.name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* 确保图表容器有足够高度，避免压缩 */
+    .chart-container {
+        min-height: 400px;
+        width: 100%;
+    }
+    @media (max-width: 768px) {
+        .chart-container {
+            min-height: 300px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-chart-bar me-2"></i>批量预测结果</h5>
+                    <div>
+                        <span class="badge
+                            {% if batch_task.status == 'completed' %}bg-success
+                            {% elif batch_task.status == 'processing' %}bg-warning
+                            {% elif batch_task.status == 'failed' %}bg-danger
+                            {% else %}bg-secondary{% endif %}">
+                            {{ batch_task.get_status_display }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <!-- 错误信息显示 -->
+                {% if batch_task.status == 'failed' %}
+                <div class="alert alert-danger mb-4">
+                    <h6><i class="fas fa-exclamation-circle me-2"></i>任务失败</h6>
+                    <p class="mb-0">批量预测任务处理失败，请检查文件格式和内容后重试。</p>
+                    {% if batch_task.error_message %}
+                    <div class="mt-2 p-2 bg-dark text-white rounded">
+                        <small>错误信息：{{ batch_task.error_message }}</small>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+                
+                <div class="row mb-4">
+                    <div class="col-md-8">
+                        <h4>{{ batch_task.name }}</h4>
+                        <div class="d-flex flex-wrap gap-3 mb-3">
+                            <div>
+                                <small class="text-muted">创建时间</small>
+                                <p class="mb-0 fw-bold">{{ batch_task.created_at|date:"Y年m月d日 H:i" }}</p>
+                            </div>
+                            {% if batch_task.completed_at %}
+                            <div>
+                                <small class="text-muted">完成时间</small>
+                                <p class="mb-0 fw-bold">{{ batch_task.completed_at|date:"Y年m月d日 H:i" }}</p>
+                            </div>
+                            {% endif %}
+                            <div>
+                                <small class="text-muted">处理时长</small>
+                                <p class="mb-0 fw-bold">
+                                    {% if batch_task.completed_at %}
+                                    {{ batch_task.completed_at|timesince:batch_task.created_at }}
+                                    {% else %}
+                                    处理中...
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 text-md-end">
+                        <a href="{% url 'comment_quality:download_results' batch_task.pk %}"
+                           class="btn btn-primary mb-2">
+                            <i class="fas fa-download me-2"></i>下载结果文件
+                        </a>
+                        <br>
+                        <a href="{% url 'comment_quality:batch_predict' %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-plus me-2"></i>新建任务
+                        </a>
+                    </div>
+                </div>
+
+                <!-- 统计数据 -->
+                <div class="row mb-5">
+                    <div class="col-md-3 mb-3">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h3 class="text-primary mb-2">{{ batch_task.total_comments }}</h3>
+                                <p class="text-muted mb-0">总评论数</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h3 class="text-success mb-2">{{ batch_task.high_quality_count }}</h3>
+                                <p class="text-muted mb-0">高质量评论</p>
+                                <small class="text-success">
+                                    {{ batch_task.high_quality_percentage|floatformat:1 }}%
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h3 class="text-danger mb-2">{{ batch_task.low_quality_count }}</h3>
+                                <p class="text-muted mb-0">低质量评论</p>
+                                <small class="text-danger">
+                                    {{ batch_task.low_quality_percentage|floatformat:1 }}%
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <!-- 质量分布饼图 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>评论质量分布</h5>
+            </div>
+            <div class="card-body">
+                <div id="qualityDistributionChart" class="chart-container"></div>
+            </div>
+        </div>
+
+        <!-- 质量概率对比柱状图 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-chart-bar me-2"></i>质量概率对比</h5>
+            </div>
+            <div class="card-body">
+                <div id="qualityBarChart" class="chart-container"></div>
+            </div>
+        </div>
+
+        <!-- 置信度分布 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-chart-area me-2"></i>置信度分布</h5>
+            </div>
+            <div class="card-body">
+                <div id="confidenceDistributionChart" class="chart-container"></div>
+            </div>
+        </div>
+
+        <!-- 结果预览 -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-table me-2"></i>结果预览（前20条）</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>评论内容</th>
+                                <th>质量</th>
+                                <th>置信度</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in sample_data %}
+                            <tr>
+                                <td>{{ forloop.counter }}</td>
+                                <td>
+                                    <div class="text-truncate" style="max-width: 300px;"
+                                         title="{{ item.content }}">
+                                        {{ item.content }}
+                                    </div>
+                                </td>
+                                <td>
+                                    {% if item.predicted_quality == "高质量" %}
+                                    <span class="badge bg-success">高质量</span>
+                                    {% else %}
+                                    <span class="badge bg-danger">低质量</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="progress" style="height: 8px; width: 80px;">
+                                        <div class="progress-bar bg-info"
+                                             style="width: {{ item.confidence|floatformat:0 }}%"></div>
+                                    </div>
+                                    <small>{{ item.confidence|floatformat:3 }}</small>
+                                </td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary"
+                                            onclick="viewComment('{{ item.content|escapejs }}', {{ item.confidence }}, '{{ item.predicted_quality }}')">
+                                        查看
+                                    </button>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center py-4">
+                                    <i class="fas fa-inbox fa-2x text-muted mb-3"></i>
+                                    <p class="text-muted">暂无数据</p>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="text-center mt-3">
+                    <a href="{% url 'comment_quality:download_results' batch_task.pk %}"
+                       class="btn btn-primary">
+                        <i class="fas fa-download me-2"></i>下载完整结果
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <!-- 质量分析 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-chart-line me-2"></i>质量分析</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-4">
+                    <h6>质量比例</h6>
+                    <div class="d-flex align-items-center mb-2">
+                        <div class="flex-grow-1">
+                            <div class="d-flex justify-content-between">
+                                <span>高质量</span>
+                                <span>{{ batch_task.high_quality_percentage|floatformat:1 }}%</span>
+                            </div>
+                            <div class="progress" style="height: 8px;">
+                                <div class="progress-bar bg-success"
+                                     style="width: {{ batch_task.high_quality_percentage|floatformat:0 }}%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex justify-content-between">
+                                <span>低质量</span>
+                                <span>{{ batch_task.low_quality_percentage|floatformat:1 }}%</span>
+                            </div>
+                            <div class="progress" style="height: 8px;">
+                                <div class="progress-bar bg-danger"
+                                     style="width: {{ batch_task.low_quality_percentage|floatformat:0 }}%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <h6>置信度统计</h6>
+                    <div class="d-flex justify-content-between mb-1">
+                        <small>平均置信度</small>
+                        <small class="fw-bold">{{ avg_confidence|floatformat:3 }}</small>
+                    </div>
+                    <div class="d-flex justify-content-between mb-1">
+                        <small>最高置信度</small>
+                        <small class="fw-bold">{{ max_confidence|floatformat:3 }}</small>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <small>最低置信度</small>
+                        <small class="fw-bold">{{ min_confidence|floatformat:3 }}</small>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <h6>质量评估</h6>
+                    <div class="alert
+                        {% if batch_task.high_quality_percentage > 60 %}alert-success
+                        {% elif batch_task.high_quality_percentage > 30 %}alert-warning
+                        {% else %}alert-danger{% endif %}">
+                        <div class="d-flex">
+                            <i class="fas fa-chart-line me-2 mt-1"></i>
+                            <div>
+                                {% if batch_task.high_quality_percentage > 60 %}
+                                <p class="mb-0">整体质量优秀，高质量评论占比较高。</p>
+                                {% elif batch_task.high_quality_percentage > 30 %}
+                                <p class="mb-0">整体质量一般，建议进一步筛选。</p>
+                                {% else %}
+                                <p class="mb-0">整体质量较低，需要重点关注内容质量。</p>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 操作建议 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-lightbulb me-2"></i>操作建议</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li class="mb-3">
+                        <div class="d-flex">
+                            <i class="fas fa-filter text-primary me-2 mt-1"></i>
+                            <div>
+                                <span class="fw-bold">筛选高质量评论</span>
+                                <p class="text-muted small mb-0">根据预测结果筛选出高质量评论进行重点分析</p>
+                            </div>
+                        </div>
+                    </li>
+                    <li class="mb-3">
+                        <div class="d-flex">
+                            <i class="fas fa-chart-pie text-primary me-2 mt-1"></i>
+                            <div>
+                                <span class="fw-bold">生成可视化报告</span>
+                                <p class="text-muted small mb-0">将分析结果导出为可视化报告供团队分享</p>
+                            </div>
+                        </div>
+                    </li>
+                    <li>
+                        <div class="d-flex">
+                            <i class="fas fa-redo text-primary me-2 mt-1"></i>
+                            <div>
+                                <span class="fw-bold">调整阈值重新分析</span>
+                                <p class="text-muted small mb-0">调整置信阈值后重新分析以获得不同结果</p>
+                            </div>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- 导出选项 -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-download me-2"></i>导出选项</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <a href="{% url 'comment_quality:download_results' batch_task.pk %}"
+                       class="btn btn-outline-success w-100 mb-2">
+                        <i class="fas fa-file-csv me-2"></i>下载CSV结果
+                    </a>
+                    <button class="btn btn-outline-info w-100" onclick="shareResults()">
+                        <i class="fas fa-share-alt me-2"></i>分享结果
+                    </button>
+                </div>
+                <div class="form-text">
+                    <i class="fas fa-info-circle me-1"></i>
+                    导出的报告包含所有分析图表和统计数据
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 评论详情模态框 -->
+<div class="modal fade" id="commentModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">评论详情</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="commentDetailContent"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-primary" onclick="analyzeSingle()">单独分析</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // 1. 质量分布环形饼图
+        Plotly.newPlot('qualityDistributionChart', [{
+            values: [{{ batch_task.high_quality_count }}, {{ batch_task.low_quality_count }}],
+            labels: ['高质量', '低质量'],
+            type: 'pie',
+            marker: { colors: ['#52c41a', '#ff4d4f'] },
+            textinfo: 'label+percent',
+            textposition: 'inside',
+            hole: 0.4
+        }], {
+            title: '评论质量分布',
+            showlegend: true,
+            paper_bgcolor: 'rgba(0,0,0,0)',
+            plot_bgcolor: 'rgba(0,0,0,0)',
+            font: {
+                family: 'Arial, "Microsoft YaHei", "SimHei", sans-serif'
+            },
+            height: 400
+        }, {responsive: true});
+
+        // 2. 质量概率对比柱状图
+        Plotly.newPlot('qualityBarChart', [{
+            x: ['低质量', '高质量'],
+            y: [{{ batch_task.low_quality_count }}, {{ batch_task.high_quality_count }}],
+            type: 'bar',
+            marker: {
+                color: ['#ff4d4f', '#52c41a'],
+                line: { color: ['#d4380d', '#389e0d'], width: 1.5 }
+            },
+            text: ['{{ batch_task.low_quality_percentage|floatformat:1 }}%', '{{ batch_task.high_quality_percentage|floatformat:1 }}%'],
+            textposition: 'auto'
+        }], {
+            title: '高/低质量评论数量对比',
+            xaxis: { title: '质量类别' },
+            yaxis: { title: '评论数量' },
+            paper_bgcolor: 'rgba(0,0,0,0)',
+            plot_bgcolor: 'rgba(0,0,0,0)',
+            font: {
+                family: 'Arial, "Microsoft YaHei", "SimHei", sans-serif'
+            },
+            height: 400
+        }, {responsive: true});
+
+        // 3. 置信度分布直方图
+        Plotly.newPlot('confidenceDistributionChart', [{
+            x: {{ confidence_samples|safe }},
+            type: 'histogram',
+            nbinsx: 20,
+            marker: {
+                color: '#1890ff',
+                line: { color: '#096dd9', width: 1 }
+            },
+            opacity: 0.7
+        }], {
+            title: '置信度分布直方图',
+            xaxis: { title: '置信度', range: [0.4, 1] },
+            yaxis: { title: '评论数量' },
+            bargap: 0.05,
+            paper_bgcolor: 'rgba(0,0,0,0)',
+            plot_bgcolor: 'rgba(0,0,0,0)',
+            font: {
+                family: 'Arial, "Microsoft YaHei", "SimHei", sans-serif'
+            },
+            height: 400
+        }, {responsive: true});
+
+        // 查看评论详情
+        window.viewComment = function(content, confidence, quality) {
+            document.getElementById('commentDetailContent').innerHTML = `
+                <div class="mb-3">
+                    <h6>评论内容：</h6>
+                    <div class="bg-light p-3 rounded">${content}</div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <div class="card">
+                            <div class="card-body text-center">
+                                <h6 class="text-muted mb-2">预测质量</h6>
+                                <span class="badge ${quality === '高质量' ? 'bg-success' : 'bg-danger'} fs-6">
+                                    ${quality === '高质量' ? '<i class="fas fa-thumbs-up me-1"></i>' : '<i class="fas fa-exclamation-triangle me-1"></i>'}${quality}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <div class="card">
+                            <div class="card-body text-center">
+                                <h6 class="text-muted mb-2">置信度</h6>
+                                <div class="h4 fw-bold text-primary">${confidence.toFixed(3)}</div>
+                                <div class="progress" style="height: 10px;">
+                                    <div class="progress-bar bg-info" style="width: ${confidence * 100}%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            new bootstrap.Modal(document.getElementById('commentModal')).show();
+        };
+
+        window.shareResults = function() {
+            if (navigator.share) {
+                navigator.share({
+                    title: '知乎评论质量批量分析结果',
+                    text: '批量分析了{{ batch_task.total_comments }}条知乎评论质量',
+                    url: window.location.href
+                });
+            } else {
+                navigator.clipboard.writeText(window.location.href).then(() => {
+                    alert('结果链接已复制到剪贴板！');
+                });
+            }
+        };
+
+        window.analyzeSingle = function() {
+            bootstrap.Modal.getInstance(document.getElementById('commentModal')).hide();
+            const content = document.querySelector('#commentDetailContent .bg-light').textContent;
+            window.location.href = `{% url 'comment_quality:predict' %}?content=${encodeURIComponent(content)}`;
+        };
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,478 @@
+<!-- comment_quality/templates/comment_quality/base.html -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="基于BERT模型的知乎热门话题评论质量评估系统">
+    <title>{% block title %}知乎评论质量评估系统{% endblock %}</title>
+
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <!-- Plotly.js -->
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <!-- jQuery -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+    <style>
+        :root {
+            --primary-blue: #1890ff;
+            --secondary-purple: #722ed1;
+            --success-green: #52c41a;
+            --warning-orange: #fa8c16;
+            --error-red: #f5222d;
+            --dark-gray: #262626;
+            --light-gray: #f5f5f5;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f8f9fa;
+            color: #333;
+        }
+
+        .navbar-brand {
+            font-weight: 700;
+            font-size: 1.5rem;
+            background: linear-gradient(90deg, var(--primary-blue), var(--secondary-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .nav-link {
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .nav-link:hover {
+            transform: translateY(-2px);
+        }
+
+        .navbar {
+            backdrop-filter: blur(10px);
+            background-color: rgba(255, 255, 255, 0.95);
+            box-shadow: 0 2px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            overflow: hidden;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+        }
+
+        .card-header {
+            background: linear-gradient(135deg, var(--primary-blue), var(--secondary-purple));
+            color: white;
+            font-weight: 600;
+            border: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-blue), var(--secondary-purple));
+            border: none;
+            padding: 10px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(24, 144, 255, 0.3);
+        }
+
+        .btn-outline-primary {
+            border: 2px solid var(--primary-blue);
+            color: var(--primary-blue);
+            font-weight: 600;
+        }
+
+        .btn-outline-primary:hover {
+            background-color: var(--primary-blue);
+            border-color: var(--primary-blue);
+        }
+
+        .quality-badge {
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .badge-high {
+            background-color: rgba(82, 196, 26, 0.15);
+            color: var(--success-green);
+        }
+
+        .badge-low {
+            background-color: rgba(245, 34, 45, 0.15);
+            color: var(--error-red);
+        }
+
+        .stat-card {
+            border-left: 5px solid;
+            padding-left: 20px;
+        }
+
+        .stat-card.primary {
+            border-left-color: var(--primary-blue);
+        }
+
+        .stat-card.success {
+            border-left-color: var(--success-green);
+        }
+
+        .stat-card.warning {
+            border-left-color: var(--warning-orange);
+        }
+
+        .stat-card.danger {
+            border-left-color: var(--error-red);
+        }
+
+        .progress {
+            height: 10px;
+            border-radius: 5px;
+        }
+
+        .progress-bar {
+            border-radius: 5px;
+        }
+
+        .prediction-result {
+            background: linear-gradient(135deg, #f8f9ff, #f0f5ff);
+            border-radius: 15px;
+            padding: 25px;
+            border: 2px dashed var(--primary-blue);
+        }
+
+        footer {
+            background: linear-gradient(135deg, var(--dark-gray), #000);
+            color: white;
+            padding: 40px 0 20px;
+            margin-top: 60px;
+        }
+
+        .footer-links a {
+            color: rgba(255, 255, 255, 0.8);
+            text-decoration: none;
+            transition: color 0.3s ease;
+        }
+
+        .footer-links a:hover {
+            color: white;
+        }
+
+        .chart-container {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+        }
+
+        /* 自定义滚动条 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, var(--primary-blue), var(--secondary-purple));
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(135deg, var(--secondary-purple), var(--primary-blue));
+        }
+
+        /* 动画效果 */
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(24, 144, 255, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(24, 144, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(24, 144, 255, 0); }
+        }
+
+        /* 响应式调整 */
+        @media (max-width: 768px) {
+            .card {
+                margin-bottom: 20px;
+            }
+
+            .navbar-brand {
+                font-size: 1.2rem;
+            }
+
+            .display-4 {
+                font-size: 2rem;
+            }
+        }
+    </style>
+
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-light sticky-top">
+        <div class="container">
+            <a class="navbar-brand" href="{% url 'comment_quality:index' %}">
+                <i class="fas fa-comments me-2"></i>知乎评论质量评估
+            </a>
+
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse" id="navbarContent">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link mx-2 {% if request.resolver_match.url_name == 'index' %}active fw-bold{% endif %}"
+                           href="{% url 'comment_quality:index' %}">
+                            <i class="fas fa-home me-1"></i>首页
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mx-2 {% if request.resolver_match.url_name == 'predict' %}active fw-bold{% endif %}"
+                           href="{% url 'comment_quality:predict' %}">
+                            <i class="fas fa-search me-1"></i>单条评估
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mx-2 {% if request.resolver_match.url_name == 'batch_predict' %}active fw-bold{% endif %}"
+                           href="{% url 'comment_quality:batch_predict' %}">
+                            <i class="fas fa-file-upload me-1"></i>批量评估
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mx-2 {% if request.resolver_match.url_name == 'analyze' %}active fw-bold{% endif %}"
+                           href="{% url 'comment_quality:analyze' %}">
+                            <i class="fas fa-chart-line me-1"></i>数据分析
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mx-2 {% if request.resolver_match.url_name == 'about' %}active fw-bold{% endif %}"
+                           href="{% url 'comment_quality:about' %}">
+                            <i class="fas fa-info-circle me-1"></i>关于
+                        </a>
+                    </li>
+                    {% if user.is_authenticated %}
+                    <li class="nav-item">
+                        <a class="nav-link mx-2 {% if request.resolver_match.url_name == 'data_screen' %}active fw-bold{% endif %}"
+                           href="{% url 'comment_quality:data_screen' %}">
+                            <i class="fas fa-tv me-1"></i>数据大屏
+                        </a>
+                    </li>
+                    {% endif %}
+                    {% if user.is_authenticated %}
+                    <li class="nav-item">
+                        <a class="nav-link mx-2 {% if request.resolver_match.url_name == 'user_management' %}active fw-bold{% endif %}"
+                           href="{% url 'accounts:user_management' %}">
+                            <i class="fas fa-users-cog me-1"></i>管理账号
+                        </a>
+                    </li>
+                    {% endif %}
+                    {% if user.is_authenticated %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+                            <i class="fas fa-user me-1"></i>{{ user.username }}
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            {% if user.is_authenticated %}
+                            <li><a class="dropdown-item" href="{% url 'accounts:admin_dashboard' %}">
+                                <i class="fas fa-cog me-1"></i>后台管理
+                            </a></li>
+                            {% endif %}
+                            {% if user.is_authenticated %}
+                            <li><a class="dropdown-item" href="{% url 'accounts:user_management' %}">
+                                <i class="fas fa-users-cog me-1"></i>管理账号
+                            </a></li>
+                            {% endif %}
+                            <li><a class="dropdown-item" href="{% url 'accounts:logout' %}">
+                                <i class="fas fa-sign-out-alt me-1"></i>退出登录
+                            </a></li>
+                        </ul>
+                    </li>
+                    {% else %}
+                    <li class="nav-item">
+                        <a class="nav-link mx-2" href="{% url 'accounts:login' %}">
+                            <i class="fas fa-sign-in-alt me-1"></i>登录
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mx-2" href="{% url 'accounts:register' %}">
+                            <i class="fas fa-user-plus me-1"></i>注册
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 消息提示 -->
+    <div class="container mt-3">
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+            <div class="d-flex align-items-center">
+                {% if message.tags == 'success' %}
+                <i class="fas fa-check-circle me-2"></i>
+                {% elif message.tags == 'error' or message.tags == 'danger' %}
+                <i class="fas fa-exclamation-circle me-2"></i>
+                {% elif message.tags == 'warning' %}
+                <i class="fas fa-exclamation-triangle me-2"></i>
+                {% else %}
+                <i class="fas fa-info-circle me-2"></i>
+                {% endif %}
+                <span>{{ message }}</span>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- 主要内容 -->
+    <main class="container py-4 fade-in">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-4 mb-4">
+                    <h4 class="mb-3">
+                        <i class="fas fa-comments me-2"></i>知乎评论质量评估系统
+                    </h4>
+                    <p class="text-light mb-0">
+                        基于BERT深度学习模型，对知乎热门话题评论进行智能质量评估与预测。
+                    </p>
+                </div>
+
+                <div class="col-lg-2 col-md-6 mb-4">
+                    <h5 class="mb-3">功能</h5>
+                    <ul class="list-unstyled footer-links">
+                        <li class="mb-2"><a href="{% url 'comment_quality:predict' %}">单条评论评估</a></li>
+                        <li class="mb-2"><a href="{% url 'comment_quality:batch_predict' %}">批量评论分析</a></li>
+                        <li class="mb-2"><a href="{% url 'comment_quality:analyze' %}">数据可视化</a></li>
+                    </ul>
+                </div>
+
+                <div class="col-lg-3 col-md-6 mb-4">
+                    <h5 class="mb-3">技术栈</h5>
+                    <ul class="list-unstyled footer-links">
+                        <li class="mb-2"><i class="fab fa-python me-2"></i> Django + Python</li>
+                        <li class="mb-2"><i class="fas fa-brain me-2"></i> PyTorch + BERT</li>
+                        <li class="mb-2"><i class="fas fa-chart-bar me-2"></i> Plotly 可视化</li>
+                        <li><i class="fas fa-database me-2"></i> 机器学习模型</li>
+                    </ul>
+                </div>
+
+                <div class="col-lg-3 mb-4">
+                    <h5 class="mb-3">联系</h5>
+                    <p class="text-light mb-2">
+                        <i class="fas fa-envelope me-2"></i> contact@example.com
+                    </p>
+                    <p class="text-light mb-0">
+                        <i class="fas fa-globe me-2"></i> https://zhihu-quality.example.com
+                    </p>
+                </div>
+            </div>
+
+            <hr class="bg-light my-4">
+
+            <div class="row">
+                <div class="col-md-6">
+                    <p class="mb-0 text-light">
+                        &copy; 2026 知乎评论质量评估系统. 保留所有权利.
+                    </p>
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <p class="mb-0 text-light">
+                        版本 1.0.0 | 基于深度学习技术
+                    </p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Bootstrap 5 JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- 全局JavaScript -->
+    <script>
+        // 页面加载完成后的初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 自动调整文本域高度
+            document.querySelectorAll('textarea').forEach(textarea => {
+                textarea.addEventListener('input', function() {
+                    this.style.height = 'auto';
+                    this.style.height = (this.scrollHeight) + 'px';
+                });
+            });
+
+            // 显示加载动画
+            const loadingElements = document.querySelectorAll('.loading');
+            loadingElements.forEach(el => {
+                el.innerHTML = '<div class="text-center"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">加载中...</span></div></div>';
+            });
+
+            // 平滑滚动
+            document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+                anchor.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const targetId = this.getAttribute('href');
+                    if (targetId === '#') return;
+
+                    const targetElement = document.querySelector(targetId);
+                    if (targetElement) {
+                        window.scrollTo({
+                            top: targetElement.offsetTop - 80,
+                            behavior: 'smooth'
+                        });
+                    }
+                });
+            });
+
+            // 自动消失的提示框
+            const autoDismissAlerts = document.querySelectorAll('.alert-auto-dismiss');
+            autoDismissAlerts.forEach(alert => {
+                setTimeout(() => {
+                    const bsAlert = new bootstrap.Alert(alert);
+                    bsAlert.close();
+                }, 5000);
+            });
+        });
+    </script>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

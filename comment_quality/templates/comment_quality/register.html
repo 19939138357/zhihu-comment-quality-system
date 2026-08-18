@@ -1,0 +1,94 @@
+<!-- comment_quality/templates/comment_quality/register.html -->
+{% extends 'comment_quality/base.html' %}
+
+{% block title %}用户注册 - 知乎评论质量评估系统{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-user-plus me-2"></i>用户注册</h5>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    <div class="mb-4">
+                        <label for="id_username" class="form-label">用户名</label>
+                        {{ form.username }}
+                        {% if form.username.errors %}
+                        <div class="text-danger mt-2">
+                            {% for error in form.username.errors %}
+                            <i class="fas fa-exclamation-circle me-1"></i> {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        <div class="form-text">3-15个字符，可使用字母、数字和下划线</div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="id_password1" class="form-label">密码</label>
+                        {{ form.password1 }}
+                        {% if form.password1.errors %}
+                        <div class="text-danger mt-2">
+                            {% for error in form.password1.errors %}
+                            <i class="fas fa-exclamation-circle me-1"></i> {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        <div class="form-text">至少8个字符，不能过于简单</div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="id_password2" class="form-label">确认密码</label>
+                        {{ form.password2 }}
+                        {% if form.password2.errors %}
+                        <div class="text-danger mt-2">
+                            {% for error in form.password2.errors %}
+                            <i class="fas fa-exclamation-circle me-1"></i> {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-4">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="terms" required>
+                            <label class="form-check-label" for="terms">我同意<a href="#" class="text-primary">服务条款</a>和<a href="#" class="text-primary">隐私政策</a></label>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-user-plus me-2"></i>注册
+                    </button>
+                    
+                    <div class="mt-4 text-center">
+                        <p class="text-muted">已有账户？ <a href="{% url 'accounts:login' %}" class="text-primary">立即登录</a></p>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* 表单样式优化 */
+    .form-control {
+        border-radius: 8px;
+    }
+    .card {
+        border: none;
+        border-radius: 12px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    }
+    .card-header {
+        background: linear-gradient(135deg, var(--primary-blue), var(--secondary-purple));
+        color: white;
+        font-weight: 600;
+        border: none;
+    }
+</style>
+{% endblock %}

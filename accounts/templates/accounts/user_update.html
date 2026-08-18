@@ -1,0 +1,152 @@
+<!-- accounts/templates/accounts/user_update.html -->
+{% extends 'comment_quality/base.html' %}
+
+{% block title %}编辑用户 - 知乎评论质量评估系统{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-user-edit me-2"></i>编辑用户</h5>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    <div class="mb-4">
+                        <h6>基本信息</h6>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="id_username" class="form-label">用户名</label>
+                                {{ form.username }}
+                                {% if form.username.errors %}
+                                <div class="text-danger mt-2">
+                                    {% for error in form.username.errors %}
+                                    <i class="fas fa-exclamation-circle me-1"></i> {{ error }}
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="id_email" class="form-label">邮箱</label>
+                                {{ form.email }}
+                                {% if form.email.errors %}
+                                <div class="text-danger mt-2">
+                                    {% for error in form.email.errors %}
+                                    <i class="fas fa-exclamation-circle me-1"></i> {{ error }}
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="id_first_name" class="form-label">名字</label>
+                                {{ form.first_name }}
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="id_last_name" class="form-label">姓氏</label>
+                                {{ form.last_name }}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <h6>权限设置</h6>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="role" class="form-label">用户角色</label>
+                                <select name="role" id="role" class="form-select">
+                                    <option value="user" {% if user_profile and user_profile.role == 'user' %}selected{% endif %}>普通用户</option>
+                                    <option value="admin" {% if user_profile and user_profile.role == 'admin' %}selected{% endif %}>管理员</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="id_is_active" class="form-label">账户状态</label>
+                                {{ form.is_active }}
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="id_is_staff" class="form-label">管理权限</label>
+                            {{ form.is_staff }}
+                            <div class="form-text">是否允许用户访问Django admin后台</div>
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <a href="{% url 'accounts:user_management' %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-arrow-left me-2"></i>返回
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-2"></i>保存修改
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>操作提示</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li class="mb-3">
+                        <div class="d-flex">
+                            <i class="fas fa-user-shield text-primary me-2 mt-1"></i>
+                            <div>
+                                <span class="fw-bold">管理员角色</span>
+                                <p class="text-muted small mb-0">拥有系统的全部权限，包括用户管理</p>
+                            </div>
+                        </div>
+                    </li>
+                    <li class="mb-3">
+                        <div class="d-flex">
+                            <i class="fas fa-user text-secondary me-2 mt-1"></i>
+                            <div>
+                                <span class="fw-bold">普通用户</span>
+                                <p class="text-muted small mb-0">只能使用评估功能，无法管理用户</p>
+                            </div>
+                        </div>
+                    </li>
+                    <li class="mb-3">
+                        <div class="d-flex">
+                            <i class="fas fa-lock text-danger me-2 mt-1"></i>
+                            <div>
+                                <span class="fw-bold">禁用账户</span>
+                                <p class="text-muted small mb-0">禁用后用户将无法登录系统</p>
+                            </div>
+                        </div>
+                    </li>
+                    <li>
+                        <div class="d-flex">
+                            <i class="fas fa-tools text-warning me-2 mt-1"></i>
+                            <div>
+                                <span class="fw-bold">管理权限</span>
+                                <p class="text-muted small mb-0">启用后用户可以访问Django admin后台</p>
+                            </div>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* 表单样式优化 */
+    .form-control {
+        border-radius: 8px;
+    }
+    .form-check-input {
+        margin-top: 0.375rem;
+    }
+</style>
+{% endblock %}

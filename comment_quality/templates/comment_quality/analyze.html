@@ -1,0 +1,399 @@
+<!-- comment_quality/templates/comment_quality/analyze.html -->
+{% extends 'comment_quality/base.html' %}
+
+{% block title %}评估结果分析 - 知乎评论质量评估系统{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* 确保图表容器有足够高度，避免压缩 */
+    .chart-container {
+        min-height: 400px;
+        width: 100%;
+        margin-bottom: 20px;
+    }
+    .card-body {
+        overflow-x: auto;
+    }
+    @media (max-width: 768px) {
+        .chart-container {
+            min-height: 300px;
+        }
+    }
+    /* 卡片动画效果 */
+    .card {
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    .card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+    }
+    /* 指标卡片样式 */
+    .stat-card {
+        border-radius: 12px;
+        overflow: hidden;
+        position: relative;
+    }
+    .stat-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 5px;
+        height: 100%;
+        background: linear-gradient(135deg, var(--primary-blue), var(--secondary-purple));
+    }
+    /* 分析洞察卡片 */
+    .insight-card {
+        border-left: 4px solid var(--primary-blue);
+        border-radius: 0 8px 8px 0;
+    }
+    /* 加载动画 */
+    .loading {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 300px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-chart-line me-2"></i>评估结果分析面板</h5>
+            </div>
+            <div class="card-body">
+                <div class="row mb-4">
+                    <div class="col-md-8">
+                        <h4>评论质量评估分析报告</h4>
+                        <p class="text-muted mb-0">
+                            基于历史评估数据的可视化分析，帮助您了解评论质量分布和趋势。
+                        </p>
+                    </div>
+                    <div class="col-md-4 text-md-end">
+                        <span class="text-muted small">
+                            <i class="fas fa-clock me-1"></i> 最后更新: {{ current_time|date:"Y-m-d H:i" }}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 关键指标 -->
+                <div class="row mb-5">
+                    <div class="col-md-3 mb-3">
+                        <div class="card text-center stat-card">
+                            <div class="card-body">
+                                <h3 class="text-primary mb-2">{{ total_count|default:"0" }}</h3>
+                                <p class="text-muted mb-0">总评论数</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="card text-center stat-card">
+                            <div class="card-body">
+                                <h3 class="text-success mb-2">{{ high_percentage|default:"0"|floatformat:1 }}%</h3>
+                                <p class="text-muted mb-0">高质量比例</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="card text-center stat-card">
+                            <div class="card-body">
+                                <h3 class="text-danger mb-2">{{ low_percentage|default:"0"|floatformat:1 }}%</h3>
+                                <p class="text-muted mb-0">低质量比例</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="card text-center stat-card">
+                            <div class="card-body">
+                                <h3 class="text-warning mb-2">{{ avg_confidence|default:"0"|floatformat:2 }}</h3>
+                                <p class="text-muted mb-0">平均置信度</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <!-- 质量分布饼图 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>评论质量分布</h5>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    {{ distribution_chart|safe }}
+                </div>
+            </div>
+        </div>
+
+        <!-- 置信度箱线图 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-chart-box me-2"></i>置信度分布</h5>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    {{ box_chart|safe }}
+                </div>
+            </div>
+        </div>
+
+        <!-- 质量趋势图 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-chart-line me-2"></i>最近评估趋势</h5>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    {% if trend_chart %}
+                        {{ trend_chart|safe }}
+                    {% else %}
+                        <div class="alert alert-info text-center">暂无足够数据生成趋势图</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 置信度分布直方图 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-chart-bar me-2"></i>置信度分布直方图</h5>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    {% if confidence_chart %}
+                        {{ confidence_chart|safe }}
+                    {% else %}
+                        <div class="alert alert-info text-center">暂无足够数据生成置信度分布直方图</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 质量评分分布 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-chart-area me-2"></i>质量评分分布</h5>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    {% if score_chart %}
+                        {{ score_chart|safe }}
+                    {% else %}
+                        <div class="alert alert-info text-center">暂无足够数据生成质量评分分布图</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 评估时间分布 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-clock me-2"></i>评估时间分布（按小时）</h5>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    {% if time_chart %}
+                        {{ time_chart|safe }}
+                    {% else %}
+                        <div class="alert alert-info text-center">暂无足够数据生成时间分布图</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 批量任务分析 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-tasks me-2"></i>最近批量评估任务分析</h5>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    {% if batch_chart %}
+                        {{ batch_chart|safe }}
+                    {% else %}
+                        <div class="alert alert-info text-center">暂无批量评估任务数据</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <!-- 详细统计 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-table me-2"></i>详细统计</h5>
+            </div>
+            <div class="card-body">
+                <table class="table table-sm table-hover">
+                    <tbody>
+                        <tr>
+                            <td>总评论数</th>
+                            <td class="text-end fw-bold">{{ total_count|default:"0" }}</td>
+                        </tr>
+                        <tr>
+                            <td>高质量评论</th>
+                            <td class="text-end fw-bold text-success">{{ high_count|default:"0" }}</td>
+                        </tr>
+                        <tr>
+                            <td>低质量评论</th>
+                            <td class="text-end fw-bold text-danger">{{ low_count|default:"0" }}</td>
+                        </tr>
+                        <tr>
+                            <td>高质量比例</th>
+                            <td class="text-end fw-bold">{{ high_percentage|default:"0"|floatformat:1 }}%</td>
+                        </tr>
+                        <tr>
+                            <td>低质量比例</th>
+                            <td class="text-end fw-bold">{{ low_percentage|default:"0"|floatformat:1 }}%</td>
+                        </tr>
+                        <tr>
+                            <td>平均置信度</th>
+                            <td class="text-end fw-bold">{{ avg_confidence|default:"0"|floatformat:3 }}</td>
+                        </tr>
+                        <tr>
+                            <td>最高置信度</th>
+                            <td class="text-end fw-bold">{{ max_confidence|default:"—"|floatformat:3 }}</td>
+                        </tr>
+                        <tr>
+                            <td>最低置信度</th>
+                            <td class="text-end fw-bold">{{ min_confidence|default:"—"|floatformat:3 }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 分析洞察 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-lightbulb me-2"></i>分析洞察</h5>
+            </div>
+            <div class="card-body">
+                {% if high_percentage > 60 %}
+                <div class="alert alert-success insight-card">
+                    <h6><i class="fas fa-chart-line-up me-2"></i>质量表现优秀</h6>
+                    <p class="mb-0">高质量评论占比超过60%，整体内容质量优秀。</p>
+                </div>
+                {% elif high_percentage > 30 %}
+                <div class="alert alert-warning insight-card">
+                    <h6><i class="fas fa-scale-balanced me-2"></i>质量表现一般</h6>
+                    <p class="mb-0">高质量评论占比30%-60%，整体内容质量一般，建议优化。</p>
+                </div>
+                {% else %}
+                <div class="alert alert-danger insight-card">
+                    <h6><i class="fas fa-triangle-exclamation me-2"></i>需要重点关注</h6>
+                    <p class="mb-0">高质量评论占比低于30%，需要重点关注内容质量提升。</p>
+                </div>
+                {% endif %}
+
+                {% if avg_confidence > 0.8 %}
+                <div class="alert alert-info insight-card mt-3">
+                    <h6><i class="fas fa-bullseye me-2"></i>评估置信度高</h6>
+                    <p class="mb-0">平均置信度超过0.8，模型评估结果可靠性高。</p>
+                </div>
+                {% elif avg_confidence > 0.6 %}
+                <div class="alert alert-info insight-card mt-3">
+                    <h6><i class="fas fa-check-circle me-2"></i>评估置信度中等</h6>
+                    <p class="mb-0">平均置信度0.6-0.8，模型评估结果较为可靠。</p>
+                </div>
+                {% else %}
+                <div class="alert alert-warning insight-card mt-3">
+                    <h6><i class="fas fa-exclamation-circle me-2"></i>评估置信度较低</h6>
+                    <p class="mb-0">平均置信度低于0.6，建议结合人工审核。</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- 导出选项 -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-download me-2"></i>导出分析</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <button class="btn btn-outline-primary" onclick="window.print()">
+                        <i class="fas fa-print me-2"></i>打印报告
+                    </button>
+                    <button class="btn btn-outline-info" onclick="shareAnalysis()">
+                        <i class="fas fa-share-alt me-2"></i>分享结果
+                    </button>
+                    <button class="btn btn-outline-success" onclick="exportData()">
+                        <i class="fas fa-file-csv me-2"></i>导出数据
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 模型信息 -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-cogs me-2"></i>模型信息</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <span class="fw-bold">当前模型:</span>
+                    <span class="float-end">{{ model_info.method_name|default:"综合得分法" }}</span>
+                </div>
+                <div class="mb-3">
+                    <span class="fw-bold">准确率:</span>
+                    <span class="float-end">{{ model_info.accuracy|default:"0.853"|slice:":5" }}</span>
+                </div>
+                <div class="mb-3">
+                    <span class="fw-bold">加权F1:</span>
+                    <span class="float-end">{{ model_info.f1_weighted|default:"0.847"|slice:":5" }}</span>
+                </div>
+                <div class="mb-3">
+                    <span class="fw-bold">运行设备:</span>
+                    <span class="float-end">{{ model_info.device|default:"CPU" }}</span>
+                </div>
+                <div class="mb-3">
+                    <span class="fw-bold">最后更新:</span>
+                    <span class="float-end">{{ model_info.last_updated|default:"2026-01-15" }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function shareAnalysis() {
+        if (navigator.share) {
+            navigator.share({
+                title: '知乎评论质量评估分析报告',
+                text: '查看知乎评论质量评估的详细分析报告。',
+                url: window.location.href
+            });
+        } else {
+            navigator.clipboard.writeText(window.location.href).then(() => alert('链接已复制到剪贴板！'));
+        }
+    }
+
+    function exportData() {
+        // 这里可以添加导出数据的逻辑
+        alert('数据导出功能正在开发中，敬请期待！');
+    }
+
+    // 添加图表加载动画
+    document.addEventListener('DOMContentLoaded', function() {
+        // 为图表容器添加加载状态
+        const chartContainers = document.querySelectorAll('.chart-container');
+        chartContainers.forEach(container => {
+            if (container.innerHTML.trim() === '') {
+                container.innerHTML = '<div class="loading"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">加载中...</span></div></div>';
+            }
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Django runtime data
+db.sqlite3
+media/
+staticfiles/
+*.log
+
+# Models and datasets
+trained_models/
+*.pth
+*.pt
+*.ckpt
+*.csv
+*.xlsx
+
+# Local configuration
+.env
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

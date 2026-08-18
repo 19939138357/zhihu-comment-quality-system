@@ -1,0 +1,523 @@
+<!-- comment_quality/templates/comment_quality/batch_predict.html -->
+{% extends 'comment_quality/base.html' %}
+
+{% block title %}批量评论评估 - 知乎评论质量评估系统{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-file-upload me-2"></i>批量评论评估</h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <h6><i class="fas fa-info-circle me-2"></i>使用说明</h6>
+                    <p class="mb-0">上传包含评论内容的CSV文件，系统将批量分析评论质量并生成详细报告。CSV文件必须包含"content"列。</p>
+                </div>
+
+                <form method="post" enctype="multipart/form-data" id="batchForm">
+                    {% csrf_token %}
+
+                    <div class="mb-4">
+                        <label for="taskName" class="form-label fw-bold">任务名称</label>
+                        <input type="text" name="name" id="taskName" class="form-control"
+                               placeholder="例如：知乎热门评论分析2026" required>
+                        <div class="form-text">为本次批量评估任务命名，便于后续查找</div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="csvFile" class="form-label fw-bold">数据文件</label>
+                        <div class="input-group">
+                            <input type="file" name="csv_file" id="csvFile"
+                                   class="form-control" accept=".csv,.xlsx" required>
+                            <button type="button" class="btn btn-outline-secondary" id="downloadTemplate">
+                                <i class="fas fa-download me-2"></i>下载模板
+                            </button>
+                        </div>
+                        <div class="form-text mt-2">
+                            <i class="fas fa-exclamation-circle me-1"></i> 文件大小限制：50MB | 最多支持100,000条评论 | 必须包含"content"列 | 支持CSV和XLSX格式
+                        </div>
+                        {% if form.csv_file.errors %}
+                        <div class="text-danger mt-2">
+                            {% for error in form.csv_file.errors %}
+                            <i class="fas fa-exclamation-circle me-1"></i> {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">处理选项</label>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="remove_duplicates" id="removeDuplicates" checked>
+                                    <label class="form-check-label" for="removeDuplicates">
+                                        移除重复评论
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="remove_empty" id="removeEmpty" checked>
+                                    <label class="form-check-label" for="removeEmpty">
+                                        移除空评论
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="generate_report" id="generateReport" checked>
+                                    <label class="form-check-label" for="generateReport">
+                                        生成详细报告
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="email_notify" id="emailNotify">
+                                    <label class="form-check-label" for="emailNotify">
+                                        完成后邮件通知
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">置信阈值</label>
+                        <div class="d-flex align-items-center">
+                            <input type="range" class="form-range flex-grow-1 me-3"
+                                   name="confidence_threshold" min="0.5" max="0.95" step="0.05" value="0.7">
+                            <span class="badge bg-primary" id="batchThresholdValue">0.70</span>
+                        </div>
+                        <div class="form-text">低于此置信度的评估将被标记为"不确定"</div>
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <button type="button" class="btn btn-outline-secondary" onclick="window.history.back()">
+                            <i class="fas fa-arrow-left me-2"></i>返回
+                        </button>
+                        <div>
+                            <button type="reset" class="btn btn-outline-danger me-2">
+                                <i class="fas fa-trash me-2"></i>重置
+                            </button>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-play me-2"></i>开始批量处理
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- 文件预览 -->
+                <div class="mt-5" id="filePreview" style="display: none;">
+                    <h5><i class="fas fa-eye me-2"></i>文件预览</h5>
+                    <div class="table-responsive">
+                        <table class="table table-bordered" id="previewTable">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Content</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <div class="text-center">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="hidePreview">
+                            隐藏预览
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 进度指示器 -->
+        <div class="card mb-4" id="progressCard" style="display: none;">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-spinner fa-spin me-2"></i>处理进度</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>处理中...</span>
+                        <span id="progressPercent">0%</span>
+                    </div>
+                    <div class="progress" style="height: 20px;">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated"
+                             id="progressBar" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div class="text-center">
+                    <p class="text-muted mb-0" id="progressText">
+                        正在初始化批量处理任务...
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <!-- 近期任务 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-tasks me-2"></i>近期任务</h5>
+            </div>
+            <div class="card-body" style="max-height: 400px; overflow-y: auto;">
+                {% if recent_tasks %}
+                {% for task in recent_tasks %}
+                <div class="border-bottom pb-3 mb-3">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h6 class="mb-0">{{ task.name|truncatechars:30 }}</h6>
+                        <span class="badge
+                            {% if task.status == 'completed' %}bg-success
+                            {% elif task.status == 'processing' %}bg-warning
+                            {% elif task.status == 'failed' %}bg-danger
+                            {% else %}bg-secondary{% endif %}">
+                            {{ task.get_status_display }}
+                        </span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <small class="text-muted">{{ task.created_at|date:"m-d H:i" }}</small>
+                        <small class="text-muted">{{ task.total_comments }} 条</small>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <small>
+                            <i class="fas fa-thumbs-up text-success me-1"></i>
+                            {{ task.high_quality_count }}
+                        </small>
+                        <small>
+                            <i class="fas fa-thumbs-down text-danger me-1"></i>
+                            {{ task.low_quality_count }}
+                        </small>
+                    </div>
+                    <div class="mt-2">
+                        <a href="{% url 'comment_quality:batch_predict_results' task.pk %}"
+                           class="btn btn-sm btn-outline-primary w-100">
+                            查看详情
+                        </a>
+                    </div>
+                </div>
+                {% endfor %}
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-file-import fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">暂无批量处理任务</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- 数据文件格式要求 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-file-alt me-2"></i>数据文件格式要求</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm">
+                        <thead>
+                            <tr>
+                                <th>列名</th>
+                                <th>说明</th>
+                                <th>必需</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><code>content</code></td>
+                                <td>评论内容</td>
+                                <td class="text-center"><i class="fas fa-check text-success"></i></td>
+                            </tr>
+                            <tr>
+                                <td><code>author</code></td>
+                                <td>作者名称</td>
+                                <td class="text-center"><i class="fas fa-times text-muted"></i></td>
+                            </tr>
+                            <tr>
+                                <td><code>date</code></td>
+                                <td>评论日期</td>
+                                <td class="text-center"><i class="fas fa-times text-muted"></i></td>
+                            </tr>
+                            <tr>
+                                <td><code>upvotes</code></td>
+                                <td>点赞数</td>
+                                <td class="text-center"><i class="fas fa-times text-muted"></i></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="alert alert-light mt-3">
+                    <h6>示例数据：</h6>
+                    <pre class="mb-0"><code>content,author,date
+"这篇回答很有深度，分析得很透彻",张三,2024-01-15
+"哈哈哈，有意思",李四,2024-01-14
+"从专业角度来说，这个问题需要..."，王五,2024-01-13</code></pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- 处理说明 -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-cogs me-2"></i>处理说明</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li class="mb-3">
+                        <div class="d-flex">
+                            <i class="fas fa-clock text-primary me-2 mt-1"></i>
+                            <div>
+                                <span class="fw-bold">处理时间</span>
+                                <p class="text-muted small mb-0">每100条评论约需1-2分钟</p>
+                            </div>
+                        </div>
+                    </li>
+                    <li class="mb-3">
+                        <div class="d-flex">
+                            <i class="fas fa-database text-primary me-2 mt-1"></i>
+                            <div>
+                                <span class="fw-bold">数据限制</span>
+                                <p class="text-muted small mb-0">单次最多处理100,000条评论</p>
+                            </div>
+                        </div>
+                    </li>
+                    <li class="mb-3">
+                        <div class="d-flex">
+                            <i class="fas fa-chart-bar text-primary me-2 mt-1"></i>
+                            <div>
+                                <span class="fw-bold">结果输出</span>
+                                <p class="text-muted small mb-0">生成CSV结果文件+可视化图表</p>
+                            </div>
+                        </div>
+                    </li>
+                    <li>
+                        <div class="d-flex">
+                            <i class="fas fa-history text-primary me-2 mt-1"></i>
+                            <div>
+                                <span class="fw-bold">历史记录</span>
+                                <p class="text-muted small mb-0">所有任务结果保存30天</p>
+                            </div>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // 置信阈值滑块
+        const batchThresholdSlider = document.querySelector('input[name="confidence_threshold"]');
+        const batchThresholdValue = document.getElementById('batchThresholdValue');
+
+        if (batchThresholdSlider && batchThresholdValue) {
+            batchThresholdSlider.addEventListener('input', function() {
+                batchThresholdValue.textContent = parseFloat(this.value).toFixed(2);
+            });
+        }
+
+        // 数据文件预览
+        const csvFileInput = document.getElementById('csvFile');
+        const previewDiv = document.getElementById('filePreview');
+        const previewTable = document.getElementById('previewTable').getElementsByTagName('tbody')[0];
+
+        csvFileInput.addEventListener('change', function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            // 检查文件类型
+            const fileExtension = file.name.toLowerCase().split('.').pop();
+            if (!['csv', 'xlsx'].includes(fileExtension)) {
+                alert('请选择CSV或XLSX文件！');
+                this.value = '';
+                return;
+            }
+
+            // 检查文件大小（50MB限制）
+            if (file.size > 50 * 1024 * 1024) {
+                alert('文件大小不能超过50MB！');
+                this.value = '';
+                return;
+            }
+
+            // 对于CSV文件，显示预览
+            if (fileExtension === 'csv') {
+                // 读取文件内容
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const csvContent = e.target.result;
+                        const lines = csvContent.split('\n').slice(0, 6); // 只预览前5行
+
+                        // 清空预览表
+                        previewTable.innerHTML = '';
+
+                        // 填充预览数据
+                        lines.forEach((line, index) => {
+                            if (line.trim() === '') return;
+
+                            const cells = line.split(',');
+                            const row = previewTable.insertRow();
+
+                            // 序号
+                            const indexCell = row.insertCell(0);
+                            indexCell.textContent = index + 1;
+
+                            // 内容（第一列）
+                            const contentCell = row.insertCell(1);
+                            contentCell.textContent = cells[0] ? cells[0].substring(0, 50) + (cells[0].length > 50 ? '...' : '') : '';
+                            contentCell.title = cells[0] || '';
+                        });
+
+                        // 显示预览
+                        previewDiv.style.display = 'block';
+
+                    } catch (error) {
+                        console.error('CSV解析错误:', error);
+                        alert('CSV文件格式错误，请检查文件格式！');
+                    }
+                };
+
+                reader.readAsText(file);
+            } else {
+                // 对于XLSX文件，只显示文件信息，不进行预览
+                previewTable.innerHTML = '';
+                const row = previewTable.insertRow();
+                const indexCell = row.insertCell(0);
+                indexCell.textContent = '1';
+                const contentCell = row.insertCell(1);
+                contentCell.textContent = 'XLSX文件已选择，将在上传后处理';
+                contentCell.colSpan = 1;
+                previewDiv.style.display = 'block';
+            }
+        });
+
+        // 隐藏预览
+        document.getElementById('hidePreview').addEventListener('click', function() {
+            previewDiv.style.display = 'none';
+        });
+
+        // 下载模板
+        document.getElementById('downloadTemplate').addEventListener('click', function() {
+            const templateContent = 'content,author,date,upvotes\n' +
+                '"这篇回答很有深度，分析得很透彻",张三,2024-01-15,125\n' +
+                '"哈哈哈，有意思",李四,2024-01-14,5\n' +
+                '"从专业角度来说，这个问题需要从多个维度分析...",王五,2024-01-13,89\n' +
+                '"不太明白，能再解释一下吗？",赵六,2024-01-12,12\n' +
+                '"这个观点很新颖，但需要更多数据支持",钱七,2024-01-11,45';
+
+            const blob = new Blob([templateContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = '批量评估模板.csv';
+            link.click();
+        });
+
+        // 表单提交处理
+        const batchForm = document.getElementById('batchForm');
+        const progressCard = document.getElementById('progressCard');
+        const progressBar = document.getElementById('progressBar');
+        const progressPercent = document.getElementById('progressPercent');
+        const progressText = document.getElementById('progressText');
+
+        if (batchForm) {
+            batchForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+
+                // 验证文件
+                const fileInput = document.getElementById('csvFile');
+                if (!fileInput.files.length) {
+                    alert('请选择数据文件！');
+                    return;
+                }
+
+                // 验证任务名称
+                const taskName = document.getElementById('taskName').value.trim();
+                if (!taskName) {
+                    alert('请输入任务名称！');
+                    return;
+                }
+
+                // 显示进度指示器
+                progressCard.style.display = 'block';
+                progressBar.style.width = '10%';
+                progressPercent.textContent = '10%';
+                progressText.textContent = '正在上传文件...';
+
+                // 模拟处理进度
+                let progress = 10;
+                const progressInterval = setInterval(() => {
+                    progress += Math.random() * 5;
+                    if (progress > 90) progress = 90;
+
+                    progressBar.style.width = progress + '%';
+                    progressPercent.textContent = Math.round(progress) + '%';
+
+                    if (progress < 30) {
+                        progressText.textContent = '正在解析CSV文件...';
+                    } else if (progress < 60) {
+                        progressText.textContent = '正在分析评论质量...';
+                    } else if (progress < 90) {
+                        progressText.textContent = '正在生成分析报告...';
+                    }
+                }, 500);
+
+                // 实际提交表单
+                const formData = new FormData(batchForm);
+
+                fetch(batchForm.action, {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                })
+                .then(response => {
+                    clearInterval(progressInterval);
+                    
+                    // 检查是否是重定向响应
+                    if (response.redirected) {
+                        // 处理成功，跳转到结果页面
+                        progressBar.style.width = '100%';
+                        progressPercent.textContent = '100%';
+                        progressText.textContent = '处理完成！正在跳转到结果页面...';
+
+                        // 跳转到结果页面
+                        setTimeout(() => {
+                            window.location.href = response.url;
+                        }, 1500);
+                    } else {
+                        // 尝试解析JSON响应
+                        return response.json().then(data => {
+                            if (data.success) {
+                                progressBar.style.width = '100%';
+                                progressPercent.textContent = '100%';
+                                progressText.textContent = '处理完成！正在跳转到结果页面...';
+
+                                // 跳转到结果页面
+                                setTimeout(() => {
+                                    window.location.href = data.redirect_url;
+                                }, 1500);
+                            } else {
+                                progressCard.style.display = 'none';
+                                alert('处理失败：' + (data.error || '未知错误'));
+                            }
+                        });
+                    }
+                })
+                .catch(error => {
+                    clearInterval(progressInterval);
+                    progressCard.style.display = 'none';
+                    console.error('提交错误:', error);
+                    alert('处理失败：网络错误或服务器异常');
+                });
+            });
+        }
+    });
+</script>
+{% endblock %}

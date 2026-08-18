@@ -1,0 +1,389 @@
+{% extends 'comment_quality/base.html' %}
+
+{% block title %}数据大屏 - 知乎评论质量评估系统{% endblock %}
+
+{% block extra_css %}
+<style>
+    .screen-container {
+        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        min-height: 100vh;
+        color: white;
+        padding: 20px;
+    }
+    
+    .screen-header {
+        text-align: center;
+        padding: 20px 0;
+        border-bottom: 2px solid rgba(255,255,255,0.1);
+        margin-bottom: 30px;
+    }
+    
+    .screen-header h1 {
+        font-size: 2.5rem;
+        font-weight: bold;
+        background: linear-gradient(90deg, #00d4ff, #7c3aed);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+    
+    .stat-card {
+        background: rgba(255,255,255,0.05);
+        border: 1px solid rgba(255,255,255,0.1);
+        border-radius: 15px;
+        padding: 25px;
+        text-align: center;
+        backdrop-filter: blur(10px);
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    
+    .stat-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 30px rgba(0,212,255,0.2);
+    }
+    
+    .stat-card .icon {
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 15px;
+        font-size: 1.8rem;
+    }
+    
+    .stat-card .number {
+        font-size: 2.5rem;
+        font-weight: bold;
+        margin-bottom: 5px;
+    }
+    
+    .stat-card .label {
+        color: rgba(255,255,255,0.7);
+        font-size: 0.9rem;
+    }
+    
+    .chart-card {
+        background: rgba(255,255,255,0.05);
+        border: 1px solid rgba(255,255,255,0.1);
+        border-radius: 15px;
+        padding: 20px;
+        backdrop-filter: blur(10px);
+        height: 100%;
+    }
+    
+    .chart-card h5 {
+        color: white;
+        margin-bottom: 20px;
+        font-weight: 600;
+        border-left: 3px solid #00d4ff;
+        padding-left: 15px;
+    }
+    
+    .time-display {
+        text-align: right;
+        color: rgba(255,255,255,0.7);
+        font-size: 0.9rem;
+    }
+    
+    .time-display .time {
+        font-size: 1.5rem;
+        font-weight: bold;
+        color: #00d4ff;
+    }
+    
+    .pulse-animation {
+        animation: pulse 2s infinite;
+    }
+    
+    @keyframes pulse {
+        0% { opacity: 1; }
+        50% { opacity: 0.5; }
+        100% { opacity: 1; }
+    }
+    
+    .glow-text {
+        text-shadow: 0 0 10px rgba(0,212,255,0.5);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="screen-container">
+    <div class="screen-header">
+        <div class="row align-items-center">
+            <div class="col-4">
+                <div class="time-display">
+                    <div>当前时间</div>
+                    <div class="time" id="currentTime">--:--:--</div>
+                    <div id="currentDate">----/--/--</div>
+                </div>
+            </div>
+            <div class="col-4">
+                <h1 class="mb-0">
+                    <i class="fas fa-chart-line me-2"></i>知乎评论质量评估系统
+                </h1>
+                <p class="text-muted mb-0">数据可视化大屏</p>
+            </div>
+            <div class="col-4 text-end">
+                <span class="badge bg-success pulse-animation">
+                    <i class="fas fa-circle me-1"></i>系统运行中
+                </span>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="icon bg-primary">
+                    <i class="fas fa-users text-white"></i>
+                </div>
+                <div class="number glow-text">{{ total_users }}</div>
+                <div class="label">总用户数</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="icon bg-success">
+                    <i class="fas fa-comment-alt text-white"></i>
+                </div>
+                <div class="number glow-text">{{ total_comments }}</div>
+                <div class="label">评论总数</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="icon bg-warning">
+                    <i class="fas fa-chart-bar text-white"></i>
+                </div>
+                <div class="number glow-text">{{ total_predictions }}</div>
+                <div class="label">评估次数</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="icon bg-info">
+                    <i class="fas fa-percentage text-white"></i>
+                </div>
+                <div class="number glow-text">82.21%</div>
+                <div class="label">模型准确率</div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="chart-card">
+                <h5><i class="fas fa-chart-pie me-2"></i>评论质量分布</h5>
+                <div id="qualityPieChart" style="height: 300px;"></div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="chart-card">
+                <h5><i class="fas fa-chart-line me-2"></i>评估趋势</h5>
+                <div id="trendChart" style="height: 300px;"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="chart-card">
+                <h5><i class="fas fa-tasks me-2"></i>质量等级分布</h5>
+                <div id="qualityBarChart" style="height: 300px;"></div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="chart-card">
+                <h5><i class="fas fa-clock me-2"></i>实时评估记录</h5>
+                <div id="recentRecords" style="height: 300px; overflow-y: auto;">
+                    <table class="table table-dark table-hover">
+                        <thead>
+                            <tr>
+                                <th>评论内容</th>
+                                <th>质量</th>
+                                <th>时间</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for record in recent_predictions %}
+                            <tr>
+                                <td>{{ record.comment_text|truncatechars:30 }}</td>
+                                <td>
+                                    <span class="badge {% if record.prediction == '高质量' %}bg-success{% else %}bg-danger{% endif %}">
+                                        {{ record.prediction }}
+                                    </span>
+                                </td>
+                                <td>{{ record.created_at|date:"H:i" }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="3" class="text-center text-muted">暂无数据</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row">
+        <div class="col-12">
+            <div class="chart-card text-center">
+                <h5 class="d-inline-block"><i class="fas fa-server me-2"></i>系统架构流程</h5>
+                <div class="row align-items-center mt-3">
+                    <div class="col">
+                        <div class="p-3 bg-primary bg-opacity-20 rounded">
+                            <i class="fas fa-user fa-2x mb-2"></i>
+                            <div>用户输入</div>
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-arrow-right fa-2x"></i>
+                    </div>
+                    <div class="col">
+                        <div class="p-3 bg-success bg-opacity-20 rounded">
+                            <i class="fas fa-database fa-2x mb-2"></i>
+                            <div>数据预处理</div>
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-arrow-right fa-2x"></i>
+                    </div>
+                    <div class="col">
+                        <div class="p-3 bg-warning bg-opacity-20 rounded">
+                            <i class="fas fa-brain fa-2x mb-2"></i>
+                            <div>BERT模型</div>
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-arrow-right fa-2x"></i>
+                    </div>
+                    <div class="col">
+                        <div class="p-3 bg-info bg-opacity-20 rounded">
+                            <i class="fas fa-chart-bar fa-2x mb-2"></i>
+                            <div>结果输出</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // 更新时间
+    function updateTime() {
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('zh-CN', {hour12: false});
+        const dateStr = now.toLocaleDateString('zh-CN');
+        document.getElementById('currentTime').textContent = timeStr;
+        document.getElementById('currentDate').textContent = dateStr;
+    }
+    updateTime();
+    setInterval(updateTime, 1000);
+    
+    // 质量分布饼图
+    const qualityPieData = [{
+        values: [{{ high_quality_count }}, {{ low_quality_count }}],
+        labels: ['高质量', '低质量'],
+        type: 'pie',
+        hole: 0.5,
+        marker: {
+            colors: ['#52c41a', '#f5222d']
+        },
+        textinfo: 'label+percent',
+        textfont: {
+            color: 'white',
+            size: 12
+        },
+        hovertemplate: '%{label}: %{percent}<extra></extra>'
+    }];
+    
+    const qualityPieLayout = {
+        paper_bgcolor: 'rgba(0,0,0,0)',
+        plot_bgcolor: 'rgba(0,0,0,0)',
+        font: { color: 'white' },
+        showlegend: true,
+        legend: { orientation: 'h', y: -0.1 },
+        margin: { t: 20, b: 40, l: 20, r: 20 }
+    };
+    
+    Plotly.newPlot('qualityPieChart', qualityPieData, qualityPieLayout, {displayModeBar: false});
+    
+    // 评估趋势图
+    const trendData = [{
+        x: {{ trend_dates|safe }},
+        y: {{ trend_counts }},
+        type: 'scatter',
+        mode: 'lines+markers',
+        line: {
+            color: '#1890ff',
+            width: 3
+        },
+        marker: {
+            size: 8,
+            color: '#1890ff'
+        },
+        fill: 'tozeroy',
+        fillcolor: 'rgba(24, 144, 255, 0.2)'
+    }];
+    
+    const trendLayout = {
+        paper_bgcolor: 'rgba(0,0,0,0)',
+        plot_bgcolor: 'rgba(0,0,0,0)',
+        font: { color: 'white', size: 12 },
+        xaxis: {
+            gridcolor: 'rgba(255,255,255,0.1)',
+            color: 'rgba(255,255,255,0.7)'
+        },
+        yaxis: {
+            gridcolor: 'rgba(255,255,255,0.1)',
+            color: 'rgba(255,255,255,0.7)'
+        },
+        margin: { t: 20, b: 40, l: 40, r: 20 }
+    };
+    
+    Plotly.newPlot('trendChart', trendData, trendLayout, {displayModeBar: false});
+    
+    // 质量等级分布柱状图
+    const qualityBarData = [{
+        x: ['A级(90-100)', 'B级(70-89)', 'C级(50-69)', 'D级(0-49)'],
+        y: [{{ grade_a_count }}, {{ grade_b_count }}, {{ grade_c_count }}, {{ grade_d_count }}],
+        type: 'bar',
+        marker: {
+            color: ['#52c41a', '#1890ff', '#faad14', '#f5222d']
+        },
+        text: [{{ grade_a_count }}, {{ grade_b_count }}, {{ grade_c_count }}, {{ grade_d_count }}],
+        textposition: 'auto',
+        textfont: { color: 'white', size: 14 }
+    }];
+    
+    const qualityBarLayout = {
+        paper_bgcolor: 'rgba(0,0,0,0)',
+        plot_bgcolor: 'rgba(0,0,0,0)',
+        font: { color: 'white', size: 12 },
+        xaxis: {
+            gridcolor: 'rgba(255,255,255,0.1)',
+            color: 'rgba(255,255,255,0.7)'
+        },
+        yaxis: {
+            gridcolor: 'rgba(255,255,255,0.1)',
+            color: 'rgba(255,255,255,0.7)'
+        },
+        margin: { t: 20, b: 40, l: 40, r: 20 }
+    };
+    
+    Plotly.newPlot('qualityBarChart', qualityBarData, qualityBarLayout, {displayModeBar: false});
+    
+    // 每5秒刷新数据
+    setTimeout(function() {
+        location.reload();
+    }, 30000);
+</script>
+{% endblock %}

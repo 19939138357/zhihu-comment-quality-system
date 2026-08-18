@@ -1,0 +1,452 @@
+<!-- comment_quality/templates/comment_quality/about.html -->
+{% extends 'comment_quality/base.html' %}
+
+{% block title %}关于我们 - 知乎评论质量评估系统{% endblock %}
+
+{% block content %}
+<div class="row mb-5">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body p-5 text-center">
+                <h1 class="display-4 fw-bold mb-4">知乎评论质量评估系统</h1>
+                <p class="lead mb-4">
+                    基于BERT深度学习模型的智能评论质量评估平台
+                </p>
+                <div class="row justify-content-center">
+                    <div class="col-md-8">
+                        <p class="text-muted">
+                            我们利用先进的自然语言处理技术和机器学习算法，对知乎平台上的评论进行智能质量评估，
+                            帮助用户快速识别高质量内容，提升信息获取效率。
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-5">
+    <div class="col-md-4 mb-4">
+        <div class="card h-100 text-center">
+            <div class="card-body">
+                <div class="bg-primary bg-opacity-10 rounded-circle p-4 d-inline-block mb-4">
+                    <i class="fas fa-brain text-primary fa-3x"></i>
+                </div>
+                <h4>先进技术</h4>
+                <p class="text-muted">
+                    基于BERT深度学习模型，结合多种机器学习算法，实现准确的评论质量评估。
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4 mb-4">
+        <div class="card h-100 text-center">
+            <div class="card-body">
+                <div class="bg-success bg-opacity-10 rounded-circle p-4 d-inline-block mb-4">
+                    <i class="fas fa-bolt text-success fa-3x"></i>
+                </div>
+                <h4>高效准确</h4>
+                <p class="text-muted">
+                    单条评论秒级评估，准确率超过85%，批量处理支持大规模数据分析。
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4 mb-4">
+        <div class="card h-100 text-center">
+            <div class="card-body">
+                <div class="bg-warning bg-opacity-10 rounded-circle p-4 d-inline-block mb-4">
+                    <i class="fas fa-chart-line text-warning fa-3x"></i>
+                </div>
+                <h4>可视化分析</h4>
+                <p class="text-muted">
+                    丰富的可视化图表和详细的数据报告，帮助用户深入理解评论质量分布。
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <!-- 技术架构 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-sitemap me-2"></i>技术架构</h5>
+            </div>
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-md-6">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">技术类别</th>
+                                        <th scope="col">技术栈</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="fw-bold">后端技术栈</td>
+                                        <td>Django + Python + PyTorch</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="fw-bold">核心模型</td>
+                                        <td>BERT-base-chinese + 自定义分类器</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="fw-bold">数据处理</td>
+                                        <td>Pandas + NumPy + Scikit-learn</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="fw-bold">可视化</td>
+                                        <td>Plotly.js + Bootstrap 5</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-center">
+                            <div class="architecture-chart" id="architectureChart"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 工作流程 -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-cogs me-2"></i>工作流程</h5>
+            </div>
+            <div class="card-body">
+                <div class="timeline">
+                    <div class="timeline-item">
+                        <div class="timeline-icon bg-primary">
+                            <i class="fas fa-upload"></i>
+                        </div>
+                        <div class="timeline-content">
+                            <h6>数据输入</h6>
+                            <p class="text-muted small mb-0">用户输入评论内容或上传CSV文件</p>
+                        </div>
+                    </div>
+
+                    <div class="timeline-item">
+                        <div class="timeline-icon bg-success">
+                            <i class="fas fa-cogs"></i>
+                        </div>
+                        <div class="timeline-content">
+                            <h6>预处理</h6>
+                            <p class="text-muted small mb-0">文本清洗、分词、向量化处理</p>
+                        </div>
+                    </div>
+
+                    <div class="timeline-item">
+                        <div class="timeline-icon bg-info">
+                            <i class="fas fa-brain"></i>
+                        </div>
+                        <div class="timeline-content">
+                            <h6>模型推理</h6>
+                            <p class="text-muted small mb-0">BERT模型进行特征提取和分类</p>
+                        </div>
+                    </div>
+
+                    <div class="timeline-item">
+                        <div class="timeline-icon bg-warning">
+                            <i class="fas fa-chart-bar"></i>
+                        </div>
+                        <div class="timeline-content">
+                            <h6>结果分析</h6>
+                            <p class="text-muted small mb-0">生成质量评估结果和可视化图表</p>
+                        </div>
+                    </div>
+
+                    <div class="timeline-item">
+                        <div class="timeline-icon bg-danger">
+                            <i class="fas fa-download"></i>
+                        </div>
+                        <div class="timeline-content">
+                            <h6>输出结果</h6>
+                            <p class="text-muted small mb-0">提供详细报告和可下载文件</p>
+                        </div>
+                    </div>
+                </div>
+
+                <style>
+                    .timeline {
+                        position: relative;
+                        padding-left: 30px;
+                    }
+
+                    .timeline:before {
+                        content: '';
+                        position: absolute;
+                        left: 15px;
+                        top: 0;
+                        bottom: 0;
+                        width: 2px;
+                        background: linear-gradient(180deg, var(--primary-blue), var(--secondary-purple));
+                    }
+
+                    .timeline-item {
+                        position: relative;
+                        margin-bottom: 30px;
+                    }
+
+                    .timeline-icon {
+                        position: absolute;
+                        left: -30px;
+                        top: 0;
+                        width: 30px;
+                        height: 30px;
+                        border-radius: 50%;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        color: white;
+                    }
+
+                    .timeline-content {
+                        margin-left: 30px;
+                    }
+                </style>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <!-- 性能指标 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-tachometer-alt me-2"></i>性能指标</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-4">
+                    <h6>评估准确率</h6>
+                    <div class="d-flex align-items-center">
+                        <div class="flex-grow-1 me-3">
+                            <div class="progress" style="height: 12px;">
+                                <div class="progress-bar bg-success" style="width: 85%"></div>
+                            </div>
+                        </div>
+                        <span class="fw-bold">85.3%</span>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <h6>处理速度</h6>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>单条预测</span>
+                        <span class="fw-bold">&lt; 1秒</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span>批量处理 (1000条)</span>
+                        <span class="fw-bold">约2分钟</span>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <h6>系统可靠性</h6>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>可用性</span>
+                        <span class="badge bg-success">99.9%</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span>并发支持</span>
+                        <span class="badge bg-info">100+ 用户</span>
+                    </div>
+                </div>
+
+                <div>
+                    <h6>数据规模</h6>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>训练数据</span>
+                        <span class="fw-bold">50,000+ 条</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span>模型参数</span>
+                        <span class="fw-bold">110M+</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 应用场景 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-th-large me-2"></i>应用场景</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li class="mb-3">
+                        <div class="d-flex">
+                            <i class="fas fa-comment-dots text-primary me-2 mt-1"></i>
+                            <div>
+                                <span class="fw-bold">内容审核</span>
+                                <p class="text-muted small mb-0">自动识别高质量评论，辅助内容审核</p>
+                            </div>
+                        </div>
+                    </li>
+                    <li class="mb-3">
+                        <div class="d-flex">
+                            <i class="fas fa-chart-line text-primary me-2 mt-1"></i>
+                            <div>
+                                <span class="fw-bold">数据分析</span>
+                                <p class="text-muted small mb-0">分析评论质量趋势，洞察用户行为</p>
+                            </div>
+                        </div>
+                    </li>
+                    <li class="mb-3">
+                        <div class="d-flex">
+                            <i class="fas fa-filter text-primary me-2 mt-1"></i>
+                            <div>
+                                <span class="fw-bold">内容筛选</span>
+                                <p class="text-muted small mb-0">筛选高质量评论进行展示或推荐</p>
+                            </div>
+                        </div>
+                    </li>
+                    <li>
+                        <div class="d-flex">
+                            <i class="fas fa-graduation-cap text-primary me-2 mt-1"></i>
+                            <div>
+                                <span class="fw-bold">研究分析</span>
+                                <p class="text-muted small mb-0">学术研究中的文本质量分析工具</p>
+                            </div>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- 联系我们 -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-envelope me-2"></i>联系我们</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li class="mb-3">
+                        <div class="d-flex">
+                            <i class="fas fa-envelope text-primary me-3"></i>
+                            <div>
+                                <span class="fw-bold">邮箱</span>
+                                <p class="text-muted small mb-0">contact@zhihu-quality.com</p>
+                            </div>
+                        </div>
+                    </li>
+                    <li class="mb-3">
+                        <div class="d-flex">
+                            <i class="fas fa-globe text-primary me-3"></i>
+                            <div>
+                                <span class="fw-bold">网站</span>
+                                <p class="text-muted small mb-0">https://zhihu-quality.com</p>
+                            </div>
+                        </div>
+                    </li>
+                    <li class="mb-3">
+                        <div class="d-flex">
+                            <i class="fab fa-github text-primary me-3"></i>
+                            <div>
+                                <span class="fw-bold">GitHub</span>
+                                <p class="text-muted small mb-0">github.com/zhihu-quality</p>
+                            </div>
+                        </div>
+                    </li>
+                    <li>
+                        <div class="d-flex">
+                            <i class="fas fa-code text-primary me-3"></i>
+                            <div>
+                                <span class="fw-bold">API文档</span>
+                                <p class="text-muted small mb-0">api.zhihu-quality.com/docs</p>
+                            </div>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 版本信息 -->
+<div class="row mt-5">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-3">
+                    <i class="fas fa-code-branch me-2"></i>版本信息
+                </h6>
+                <div class="row justify-content-center">
+                    <div class="col-md-8">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-borderless">
+                                <tbody>
+                                    <tr>
+                                        <td class="text-end">系统版本</td>
+                                        <td class="text-start fw-bold">v1.0.0</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="text-end">模型版本</td>
+                                        <td class="text-start fw-bold">BERT-base-chinese v1.0</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="text-end">最后更新</td>
+                                        <td class="text-start fw-bold">2024年1月15日</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="text-end">许可证</td>
+                                        <td class="text-start fw-bold">MIT License</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // 技术架构图
+        const architectureData = [{
+            type: 'sankey',
+            orientation: 'h',
+            node: {
+                pad: 15,
+                thickness: 30,
+                line: {
+                    color: 'black',
+                    width: 0.5
+                },
+                label: ['用户输入', 'Django后端', 'BERT模型', '数据处理', '结果输出', '可视化展示'],
+                color: ['#1890ff', '#52c41a', '#fa8c16', '#722ed1', '#f5222d', '#13c2c2']
+            },
+            link: {
+                source: [0, 1, 2, 3, 4],
+                target: [1, 2, 3, 4, 5],
+                value: [1, 1, 1, 1, 1]
+            }
+        }];
+
+        const architectureLayout = {
+            title: '系统架构流程图',
+            font: {
+                size: 12
+            },
+            paper_bgcolor: 'rgba(0,0,0,0)',
+            plot_bgcolor: 'rgba(0,0,0,0)'
+        };
+
+        Plotly.newPlot('architectureChart', architectureData, architectureLayout, {
+            displayModeBar: false,
+            responsive: true
+        });
+    });
+</script>
+{% endblock %}

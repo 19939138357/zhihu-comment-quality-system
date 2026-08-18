@@ -1,0 +1,410 @@
+# 知乎评论质量评估系统说明书
+
+## 1. 系统概述
+
+知乎评论质量评估系统是一个基于深度学习技术的评论质量分析平台，旨在自动评估知乎评论的质量，为内容管理和社区建设提供数据支持。系统采用BERT模型进行文本分析，结合可视化技术提供直观的数据展示，帮助用户快速了解评论质量分布和趋势。
+
+### 主要功能：
+- 单条评论质量评估
+- 批量评论质量评估
+- 评论质量数据分析与可视化
+- 用户认证与管理
+- 数据采集与预处理
+
+### 应用场景：
+- 社区内容管理
+- 学术研究
+- 评论质量监控
+- 数据挖掘与分析
+
+## 2. 系统架构
+
+### 2.1 技术栈
+
+| 类别 | 技术/框架 | 版本 | 用途 |
+|------|-----------|------|------|
+| 后端 | Python | 3.13+ | 核心编程语言 |
+| 后端框架 | Django | 6.0.4 | Web框架 |
+| 数据库 | SQLite | 3.40+ | 数据存储 |
+| 深度学习框架 | PyTorch | 2.0+ | 模型推理 |
+| 自然语言处理 | Transformers | 4.30+ | BERT模型 |
+| 数据可视化 | Plotly | 5.15+ | 交互式图表 |
+| 前端 | HTML5/CSS3/JavaScript | - | 前端界面 |
+| 前端框架 | Bootstrap | 5.3.2 | 响应式设计 |
+| 图标库 | Font Awesome | 6.4.2 | UI图标 |
+
+### 2.2 系统架构图
+
+```mermaid
+flowchart TD
+    subgraph 前端层
+        A[用户浏览器] --> B[HTML/CSS/JavaScript]
+        B --> C[Bootstrap响应式设计]
+        C --> D[Plotly可视化图表]
+    end
+
+    subgraph 后端层
+        E[Django Web框架] --> F[视图层]
+        F --> G[业务逻辑层]
+        G --> H[数据访问层]
+    end
+
+    subgraph 模型层
+        I[BERT模型] --> J[模型加载器]
+        J --> K[预测引擎]
+    end
+
+    subgraph 数据层
+        L[SQLite数据库] --> M[用户表]
+        L --> N[评论表]
+        L --> O[批量任务表]
+    end
+
+    A -->|HTTP请求| E
+    E -->|返回响应| A
+    G -->|调用| I
+    H -->|CRUD操作| L
+```
+
+### 2.3 模块依赖关系
+
+```mermaid
+graph TD
+    A[用户认证模块] --> B[单条评估模块]
+    A --> C[批量评估模块]
+    A --> D[数据分析模块]
+    B --> E[模型管理模块]
+    C --> E
+    B --> F[数据库]
+    C --> F
+    D --> F
+```
+
+## 3. 功能模块
+
+### 3.1 核心功能模块
+
+| 模块名称 | 功能描述 | 实现文件 |
+|---------|---------|--------|
+| 用户认证模块 | 注册、登录、注销功能 | accounts/views.py |
+| 单条评估模块 | 单条评论质量评估 | comment_quality/views.py (PredictView) |
+| 批量评估模块 | 批量评论质量评估 | comment_quality/views.py (BatchPredictView) |
+| 数据分析模块 | 评论质量数据可视化 | comment_quality/views.py (AnalyzeView) |
+| 模型管理模块 | BERT模型加载和预测 | comment_quality/ml_model.py |
+| 后台管理模块 | 用户和任务管理 | accounts/admin.py |
+| 数据采集模块 | 知乎评论数据爬取 | data_crawler.py |
+| 数据预处理模块 | 数据清洗和特征工程 | data_preprocessor.py |
+| 数据流水线模块 | 完整的数据处理流程 | data_pipeline.py |
+
+### 3.2 详细功能说明
+
+#### 3.2.1 用户认证模块
+- **注册**：创建新用户账号，支持用户名、密码和邮箱验证
+- **登录**：用户身份验证，支持会话管理
+- **注销**：安全退出系统
+
+#### 3.2.2 单条评估模块
+- **输入评论**：用户输入评论内容
+- **质量评估**：使用BERT模型评估评论质量
+- **结果展示**：显示评估结果，包括质量等级、评分和置信度
+- **数据存储**：将评估结果保存到数据库
+
+#### 3.2.3 批量评估模块
+- **文件上传**：支持CSV/XLSX格式文件上传
+- **批量处理**：批量评估文件中的评论
+- **结果下载**：生成评估结果文件，支持下载
+- **任务管理**：显示任务状态和历史记录
+
+#### 3.2.4 数据分析模块
+- **质量分布**：评论质量分布饼图
+- **置信度分析**：置信度分布直方图和箱线图
+- **时间趋势**：评估时间分布和质量趋势
+- **批量任务分析**：批量任务执行情况分析
+- **统计指标**：总评论数、质量分布比例等统计数据
+
+#### 3.2.5 数据采集与预处理模块
+- **评论采集**：从知乎问题和回答中采集评论
+- **数据清洗**：去除HTML标签、特殊字符等
+- **特征工程**：添加文本特征，如字符数、词数等
+- **数据集划分**：将数据划分为训练集、验证集和测试集
+- **数据平衡**：支持欠采样和过采样平衡数据
+
+## 4. 数据库设计
+
+### 4.1 数据模型
+
+#### 4.1.1 用户相关模型
+
+**`User` (Django默认模型)**
+| 字段名 | 数据类型 | 约束 | 描述 |
+|--------|---------|------|------|
+| id | IntegerField | Primary Key | 用户ID |
+| username | CharField | Unique | 用户名 |
+| password | CharField | - | 密码(哈希) |
+| email | EmailField | Unique | 邮箱 |
+| is_staff | BooleanField | Default: False | 是否为管理员 |
+| is_active | BooleanField | Default: True | 是否激活 |
+
+**`UserProfile` (扩展模型)**
+| 字段名 | 数据类型 | 约束 | 描述 |
+|--------|---------|------|------|
+| user | OneToOneField | User | 关联用户 |
+| role | CharField | Choices | 用户角色 |
+| created_at | DateTimeField | AutoNowAdd | 创建时间 |
+
+#### 4.1.2 评论相关模型
+
+**`Comment`**
+| 字段名 | 数据类型 | 约束 | 描述 |
+|--------|---------|------|------|
+| id | IntegerField | Primary Key | 评论ID |
+| content | TextField | - | 评论内容 |
+| predicted_quality | CharField | - | 预测质量 |
+| quality_score | FloatField | - | 质量评分 |
+| confidence | FloatField | - | 预测置信度 |
+| low_quality_prob | FloatField | - | 低质量概率 |
+| high_quality_prob | FloatField | - | 高质量概率 |
+| source | CharField | - | 评论来源 |
+| created_at | DateTimeField | AutoNowAdd | 创建时间 |
+
+#### 4.1.3 批量任务模型
+
+**`BatchPrediction`**
+| 字段名 | 数据类型 | 约束 | 描述 |
+|--------|---------|------|------|
+| id | IntegerField | Primary Key | 任务ID |
+| name | CharField | - | 任务名称 |
+| csv_file | FileField | - | 上传文件 |
+| results_file | FileField | - | 结果文件 |
+| status | CharField | Choices | 任务状态 |
+| total_comments | IntegerField | - | 总评论数 |
+| high_quality_count | IntegerField | - | 高质量评论数 |
+| low_quality_count | IntegerField | - | 低质量评论数 |
+| error_message | TextField | - | 错误信息 |
+| created_at | DateTimeField | AutoNowAdd | 创建时间 |
+| completed_at | DateTimeField | - | 完成时间 |
+
+## 5. 系统流程图
+
+### 5.1 单条评论评估流程
+
+```mermaid
+sequenceDiagram
+    participant User as 用户
+    participant Web as Web界面
+    participant Model as 模型加载器
+    participant DB as 数据库
+
+    User->>Web: 输入评论内容
+    Web->>Model: 调用预测API
+    Model->>Model: 加载BERT模型
+    Model->>Model: 文本预处理
+    Model->>Model: 模型推理
+    Model-->>Web: 返回预测结果
+    Web->>DB: 保存评论和预测结果
+    DB-->>Web: 保存成功
+    Web-->>User: 显示评估结果
+```
+
+### 5.2 批量评论评估流程
+
+```mermaid
+sequenceDiagram
+    participant User as 用户
+    participant Web as Web界面
+    participant Backend as 后端处理
+    participant Model as 模型加载器
+    participant DB as 数据库
+
+    User->>Web: 上传CSV/XLSX文件
+    Web->>Backend: 创建批量任务
+    Backend->>DB: 保存任务信息
+    Backend->>Backend: 读取文件内容
+    Backend->>Model: 批量预测
+    Model-->>Backend: 返回预测结果
+    Backend->>Backend: 生成结果文件
+    Backend->>DB: 更新任务状态
+    Backend-->>Web: 任务完成
+    Web-->>User: 显示任务结果
+```
+
+### 5.3 数据处理流程
+
+```mermaid
+sequenceDiagram
+    participant User as 用户
+    participant Pipeline as 数据流水线
+    participant Crawler as 数据采集器
+    participant Preprocessor as 数据预处理器
+    participant Storage as 存储系统
+
+    User->>Pipeline: 执行完整流水线
+    Pipeline->>Crawler: 采集知乎评论
+    Crawler->>Storage: 保存原始数据
+    Pipeline->>Preprocessor: 处理数据
+    Preprocessor->>Storage: 保存处理后数据
+    Pipeline->>Preprocessor: 划分数据集
+    Preprocessor->>Storage: 保存划分结果
+    Pipeline-->>User: 返回处理结果
+```
+
+## 6. 安装与部署
+
+### 6.1 开发环境
+
+| 环境 | 配置 | 用途 |
+|------|------|------|
+| 开发服务器 | Django内置服务器 | 本地开发测试 |
+| 数据库 | SQLite | 开发环境数据存储 |
+| Python环境 | 虚拟环境 | 依赖管理 |
+
+### 6.2 生产环境
+
+| 环境 | 配置 | 用途 |
+|------|------|------|
+| Web服务器 | Gunicorn + Nginx | 生产环境部署 |
+| 数据库 | PostgreSQL | 生产环境数据存储 |
+| 缓存 | Redis | 提升性能 |
+| 监控 | Prometheus + Grafana | 系统监控 |
+
+### 6.3 部署步骤
+
+1. **环境准备**
+   - 安装Python 3.13+
+   - 创建虚拟环境
+   - 安装依赖包
+
+2. **配置文件**
+   - 数据库配置
+   - 静态文件配置
+   - 安全配置
+
+3. **部署流程**
+   - 代码部署
+   - 数据库迁移
+   - 静态文件收集
+   - 服务启动
+
+4. **监控与维护**
+   - 日志监控
+   - 性能监控
+   - 定期备份
+
+## 7. 使用指南
+
+### 7.1 系统登录
+
+1. 访问系统首页 `http://localhost:8000/`
+2. 点击右上角的"登录"按钮
+3. 输入用户名和密码
+4. 点击"登录"按钮进入系统
+
+### 7.2 单条评论评估
+
+1. 登录系统后，点击导航栏的"评估"按钮
+2. 在评论输入框中输入要评估的评论内容
+3. 选择评论来源（可选）
+4. 点击"评估"按钮
+5. 查看评估结果，包括质量等级、评分和置信度
+
+### 7.3 批量评论评估
+
+1. 登录系统后，点击导航栏的"批量评估"按钮
+2. 输入任务名称
+3. 选择要上传的CSV或XLSX文件（文件应包含"content"列）
+4. 点击"开始评估"按钮
+5. 等待任务完成，查看评估结果
+6. 点击"下载结果"按钮获取评估结果文件
+
+### 7.4 数据分析
+
+1. 登录系统后，点击导航栏的"数据分析"按钮
+2. 查看评论质量分布、置信度分析、时间趋势等图表
+3. 查看统计指标和批量任务分析
+
+### 7.5 数据采集与预处理
+
+**命令行使用**：
+
+1. **数据采集**
+   ```bash
+   python data_pipeline.py --mode crawl --question-ids 19550225 20273027 21153660
+   ```
+
+2. **数据预处理**
+   ```bash
+   python data_pipeline.py --mode preprocess --input-file media/zhihu_comments.csv
+   ```
+
+3. **数据集划分**
+   ```bash
+   python data_pipeline.py --mode split --input-file media/processed_comments.csv
+   ```
+
+4. **完整流水线**
+   ```bash
+   python data_pipeline.py --mode full --question-ids 19550225 20273027 21153660
+   ```
+
+## 8. 常见问题
+
+### 8.1 登录问题
+
+- **问题**：无法登录系统
+  **解决方法**：检查用户名和密码是否正确，确保用户已注册且账号处于激活状态
+
+- **问题**：忘记密码
+  **解决方法**：联系管理员重置密码
+
+### 8.2 评估问题
+
+- **问题**：单条评估速度慢
+  **解决方法**：BERT模型推理需要一定时间，请耐心等待
+
+- **问题**：批量评估失败
+  **解决方法**：检查上传文件格式是否正确，确保文件包含"content"列
+
+### 8.3 数据采集问题
+
+- **问题**：爬虫无法访问知乎
+  **解决方法**：检查网络连接，更换User-Agent，增加请求延迟时间
+
+- **问题**：数据预处理失败
+  **解决方法**：检查输入文件格式是否正确，确认文件编码为UTF-8，检查是否有必要的列
+
+### 8.4 系统问题
+
+- **问题**：系统响应慢
+  **解决方法**：检查服务器资源使用情况，考虑优化数据库查询或增加服务器资源
+
+- **问题**：数据分析页面无法打开
+  **解决方法**：系统已修复此问题，现在可以正常打开
+
+## 9. 维护与支持
+
+### 9.1 系统维护
+
+- **日志管理**：系统日志位于 `data_processing.log`，用于排查问题
+- **数据库备份**：定期备份数据库，防止数据丢失
+- **模型更新**：定期更新BERT模型，提升评估准确性
+
+### 9.2 技术支持
+
+- **联系邮箱**：[系统管理员邮箱]
+- **技术文档**：系统设计文档和数据处理文档
+- **常见问题**：参考本说明书的"常见问题"部分
+
+### 9.3 版本更新
+
+| 版本 | 发布日期 | 主要更新 |
+|------|---------|--------|
+| 1.0.0 | 2026-01-15 | 系统初始版本 |
+| 1.1.0 | 2026-04-22 | 修复数据分析页面问题，增加数据采集模块 |
+
+## 10. 总结
+
+知乎评论质量评估系统是一个功能完善、技术先进的评论质量分析平台。系统采用Django Web框架和BERT深度学习模型，实现了单条评论评估、批量评论评估、数据分析等核心功能，并提供了数据采集和预处理模块。
+
+系统设计注重用户体验和性能优化，提供了直观的可视化界面和详细的分析报告。通过本系统，用户可以快速评估评论质量，了解评论质量分布和趋势，为内容管理和社区建设提供数据支持。
+
+未来，系统将继续扩展功能，包括多语言支持、实时分析、模型自动更新等，进一步提升系统的实用性和性能。

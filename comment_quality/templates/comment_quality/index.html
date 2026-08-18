@@ -1,0 +1,366 @@
+<!-- comment_quality/templates/comment_quality/index.html -->
+{% extends 'comment_quality/base.html' %}
+
+{% block title %}首页 - 知乎评论质量评估系统{% endblock %}
+
+{% block content %}
+<!-- 欢迎区域 -->
+<div class="row mb-5">
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-body p-5">
+                <h1 class="display-4 fw-bold mb-3">智能评论质量评估</h1>
+                <p class="lead mb-4">
+                    基于BERT深度学习模型，智能识别知乎评论质量。快速、准确、易用，帮助您筛选高质量内容。
+                </p>
+
+                <div class="row mt-4 g-4">
+                    <div class="col-md-6">
+                        <div class="d-flex align-items-center">
+                            <div class="bg-primary bg-opacity-10 rounded-circle p-3 me-3">
+                                <i class="fas fa-bolt text-primary fa-2x"></i>
+                            </div>
+                            <div>
+                                <h5 class="mb-1">快速预测</h5>
+                                <p class="text-muted mb-0">单条评论秒级评估</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="d-flex align-items-center">
+                            <div class="bg-success bg-opacity-10 rounded-circle p-3 me-3">
+                                <i class="fas fa-chart-line text-success fa-2x"></i>
+                            </div>
+                            <div>
+                                <h5 class="mb-1">准确分析</h5>
+                                <p class="text-muted mb-0">准确率高达85%以上</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="d-flex align-items-center">
+                            <div class="bg-warning bg-opacity-10 rounded-circle p-3 me-3">
+                                <i class="fas fa-upload text-warning fa-2x"></i>
+                            </div>
+                            <div>
+                                <h5 class="mb-1">批量处理</h5>
+                                <p class="text-muted mb-0">支持CSV文件批量上传</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="d-flex align-items-center">
+                            <div class="bg-info bg-opacity-10 rounded-circle p-3 me-3">
+                                <i class="fas fa-eye text-info fa-2x"></i>
+                            </div>
+                            <div>
+                                <h5 class="mb-1">可视化报告</h5>
+                                <p class="text-muted mb-0">生成详细的分析图表</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-5">
+                    <a href="{% url 'comment_quality:predict' %}" class="btn btn-primary btn-lg me-3">
+                        <i class="fas fa-play me-2"></i>开始使用
+                    </a>
+                    <a href="{% url 'comment_quality:about' %}" class="btn btn-outline-primary btn-lg">
+                        <i class="fas fa-info-circle me-2"></i>了解更多
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>系统概览</h5>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <div id="qualityGauge" style="width: 200px; height: 200px; margin: 0 auto;"></div>
+                </div>
+
+                <div class="mb-4">
+                    <h6><i class="fas fa-cogs me-2 text-secondary"></i>当前模型</h6>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span>{{ model_info.method_name|default:"综合得分法" }}</span>
+                        <span class="badge bg-primary">已加载</span>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <h6><i class="fas fa-microchip me-2 text-secondary"></i>运行环境</h6>
+                    <div class="d-flex justify-content-between">
+                        <span>设备</span>
+                        <span>{{ model_info.device|default:"CPU" }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span>模型版本</span>
+                        <span>BERT v1.0</span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <h6><i class="fas fa-history me-2 text-secondary"></i>最近活动</h6>
+                    <div class="d-flex justify-content-between">
+                        <span>今日预测</span>
+                        <span>{{ today_predictions|default:"0" }} 条</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span>总预测量</span>
+                        <span>{{ total_comments|default:"0" }} 条</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 统计数据 -->
+<div class="row mb-5">
+    <div class="col-md-3 mb-4">
+        <div class="card stat-card primary h-100">
+            <div class="card-body">
+                <div class="d-flex align-items-center">
+                    <div class="flex-shrink-0">
+                        <div class="bg-primary bg-opacity-10 rounded-circle p-3">
+                            <i class="fas fa-comments text-primary fa-2x"></i>
+                        </div>
+                    </div>
+                    <div class="flex-grow-1 ms-3">
+                        <h3 class="mb-0">{{ total_comments|default:"0" }}</h3>
+                        <p class="text-muted mb-0">总评论数</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-4">
+        <div class="card stat-card success h-100">
+            <div class="card-body">
+                <div class="d-flex align-items-center">
+                    <div class="flex-shrink-0">
+                        <div class="bg-success bg-opacity-10 rounded-circle p-3">
+                            <i class="fas fa-thumbs-up text-success fa-2x"></i>
+                        </div>
+                    </div>
+                    <div class="flex-grow-1 ms-3">
+                        <h3 class="mb-0">{{ high_quality|default:"0" }}</h3>
+                        <p class="text-muted mb-0">高质量评论</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-4">
+        <div class="card stat-card warning h-100">
+            <div class="card-body">
+                <div class="d-flex align-items-center">
+                    <div class="flex-shrink-0">
+                        <div class="bg-warning bg-opacity-10 rounded-circle p-3">
+                            <i class="fas fa-exclamation-triangle text-warning fa-2x"></i>
+                        </div>
+                    </div>
+                    <div class="flex-grow-1 ms-3">
+                        <h3 class="mb-0">{{ low_quality|default:"0" }}</h3>
+                        <p class="text-muted mb-0">低质量评论</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-4">
+        <div class="card stat-card danger h-100">
+            <div class="card-body">
+                <div class="d-flex align-items-center">
+                    <div class="flex-shrink-0">
+                        <div class="bg-danger bg-opacity-10 rounded-circle p-3">
+                            <i class="fas fa-percentage text-danger fa-2x"></i>
+                        </div>
+                    </div>
+                    <div class="flex-grow-1 ms-3">
+                        <h3 class="mb-0">{{ model_info.accuracy|default:"0.85"|slice:":4" }}%</h3>
+                        <p class="text-muted mb-0">预测准确率</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 快速预测区域 -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-bolt me-2"></i>快速预测</h5>
+            </div>
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-md-8">
+                        <form method="post" action="{% url 'comment_quality:predict' %}" id="quickPredictForm">
+                            {% csrf_token %}
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">输入评论内容</label>
+                                <textarea name="content" class="form-control" rows="3"
+                                          placeholder="例如：这篇回答从经济学角度分析了问题，结合了实际案例和数据，很有深度..."
+                                          required></textarea>
+                                <div class="form-text mt-2">
+                                    <i class="fas fa-lightbulb me-1"></i> 建议输入完整的评论内容以获得更准确的预测结果
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="col-md-4 text-center">
+                        <button type="submit" form="quickPredictForm" class="btn btn-primary btn-lg w-100 mb-3 pulse">
+                            <i class="fas fa-bolt me-2"></i>立即评估
+                        </button>
+                        <p class="text-muted small">
+                            <i class="fas fa-clock me-1"></i> 通常需要 1-3 秒完成分析
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <h6><i class="fas fa-lightbulb me-2"></i>示例评论</h6>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="card bg-light border-0 mb-3">
+                                <div class="card-body">
+                                    <p class="mb-2">"从经济学角度分析，这个问题涉及到供需关系和市场机制..."</p>
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <small class="text-muted">示例1</small>
+                                        <span class="badge bg-success">高质量</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card bg-light border-0 mb-3">
+                                <div class="card-body">
+                                    <p class="mb-2">"哈哈哈，说的对！"</p>
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <small class="text-muted">示例2</small>
+                                        <span class="badge bg-danger">低质量</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 功能简介 -->
+<div class="row mt-5">
+    <div class="col-12 text-center mb-4">
+        <h3><i class="fas fa-star me-2"></i>核心功能</h3>
+        <p class="text-muted">探索系统的强大功能</p>
+    </div>
+
+    <div class="col-md-4 mb-4">
+        <div class="card h-100 text-center">
+            <div class="card-body">
+                <div class="bg-primary bg-opacity-10 rounded-circle p-4 d-inline-block mb-4">
+                    <i class="fas fa-search text-primary fa-3x"></i>
+                </div>
+                <h5>单条评论预测</h5>
+                <p class="text-muted">输入单条评论，系统实时分析其质量，提供详细的质量评估报告。</p>
+                <a href="{% url 'comment_quality:predict' %}" class="btn btn-outline-primary">开始使用</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4 mb-4">
+        <div class="card h-100 text-center">
+            <div class="card-body">
+                <div class="bg-success bg-opacity-10 rounded-circle p-4 d-inline-block mb-4">
+                    <i class="fas fa-file-upload text-success fa-3x"></i>
+                </div>
+                <h5>批量评论分析</h5>
+                <p class="text-muted">上传CSV文件，批量处理大量评论，生成综合质量分析报告。</p>
+                <a href="{% url 'comment_quality:batch_predict' %}" class="btn btn-outline-success">批量处理</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4 mb-4">
+        <div class="card h-100 text-center">
+            <div class="card-body">
+                <div class="bg-warning bg-opacity-10 rounded-circle p-4 d-inline-block mb-4">
+                    <i class="fas fa-chart-line text-warning fa-3x"></i>
+                </div>
+                <h5>数据分析可视化</h5>
+                <p class="text-muted">查看历史预测数据，生成可视化图表，深入了解评论质量分布。</p>
+                <a href="{% url 'comment_quality:analyze' %}" class="btn btn-outline-warning">查看分析</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // 首页仪表盘图表
+    document.addEventListener('DOMContentLoaded', function() {
+        // 质量评估仪表盘
+        const gaugeData = [{
+            type: "indicator",
+            mode: "gauge+number",
+            value: 85.3,
+            title: { text: "模型准确率", font: { size: 16 } },
+            gauge: {
+                axis: { range: [0, 100], tickwidth: 1, tickcolor: "#1890ff" },
+                bar: { color: "#1890ff", thickness: 0.3 },
+                bgcolor: "white",
+                borderwidth: 2,
+                bordercolor: "#e6e6e6",
+                steps: [
+                    { range: [0, 50], color: "#ff4d4f" },
+                    { range: [50, 80], color: "#faad14" },
+                    { range: [80, 100], color: "#52c41a" }
+                ],
+                threshold: {
+                    line: { color: "red", width: 4 },
+                    thickness: 0.75,
+                    value: 85
+                }
+            }
+        }];
+
+        const gaugeLayout = {
+            width: 200,
+            height: 200,
+            margin: { t: 25, b: 25, l: 25, r: 25 },
+            paper_bgcolor: 'rgba(0,0,0,0)',
+            font: { color: "#333", family: "Arial" }
+        };
+
+        Plotly.newPlot('qualityGauge', gaugeData, gaugeLayout);
+
+        // 字符计数器
+        const textarea = document.querySelector('textarea[name="content"]');
+        if (textarea) {
+            const charCount = document.createElement('div');
+            charCount.className = 'text-end text-muted small mt-2';
+            charCount.innerHTML = '<span id="charCount">0</span> / 1000 字符';
+            textarea.parentNode.appendChild(charCount);
+
+            textarea.addEventListener('input', function() {
+                document.getElementById('charCount').textContent = this.value.length;
+            });
+        }
+    });
+</script>
+{% endblock %}

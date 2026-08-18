@@ -1,0 +1,536 @@
+<!-- comment_quality/templates/comment_quality/predict.html -->
+{% extends 'comment_quality/base.html' %}
+
+{% block title %}单条评论评估 - 知乎评论质量评估系统{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-search me-2"></i>评论质量评估</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" id="predictForm">
+                    {% csrf_token %}
+
+                    <div class="mb-4">
+                        <label for="commentContent" class="form-label fw-bold">评论内容</label>
+                        <textarea name="content" id="commentContent" class="form-control"
+                                  rows="5" placeholder="请输入要评估的知乎评论内容..."
+                                  required>{{ form.content.value|default:'' }}</textarea>
+                        <div class="d-flex justify-content-between mt-2">
+                            <div class="form-text">
+                                <i class="fas fa-info-circle me-1"></i> 输入完整的评论内容以获得更准确的预测
+                            </div>
+                            <div class="text-muted small">
+                                <span id="charCount">0</span> / 2000 字符
+                            </div>
+                        </div>
+                        {% if form.content.errors %}
+                        <div class="text-danger mt-2">
+                            {% for error in form.content.errors %}
+                            <i class="fas fa-exclamation-circle me-1"></i> {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">评论来源（可选）</label>
+                                <select name="source" class="form-select">
+                                    <option value="">请选择来源</option>
+                                    <option value="知乎">知乎</option>
+                                    <option value="微博">微博</option>
+                                    <option value="贴吧">贴吧</option>
+                                    <option value="其他">其他</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">预测置信阈值</label>
+                                <div class="d-flex align-items-center">
+                                    <input type="range" class="form-range flex-grow-1 me-3"
+                                           id="confidenceThreshold" min="0.5" max="0.95" step="0.05" value="0.7">
+                                    <span id="thresholdValue" class="badge bg-primary">0.70</span>
+                                </div>
+                                <div class="form-text">设置模型预测的最小置信度</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <button type="button" id="clearBtn" class="btn btn-outline-secondary">
+                                <i class="fas fa-trash me-2"></i>清空内容
+                            </button>
+                            <button type="button" id="sampleBtn" class="btn btn-outline-info ms-2">
+                                <i class="fas fa-magic me-2"></i>加载示例
+                            </button>
+                        </div>
+                        <div>
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="fas fa-bolt me-2"></i>开始评估
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                {% if prediction_result %}
+                <div class="prediction-result mt-5 fade-in" id="predictionResult">
+                    <h4 class="mb-4"><i class="fas fa-chart-bar me-2 text-primary"></i>评估结果</h4>
+
+                    <!-- 结果摘要 -->
+                    <div class="row mb-4">
+                        <div class="col-md-6 mb-3">
+                            <div class="card h-100">
+                                <div class="card-body text-center">
+                                    <h6 class="text-muted mb-3">评估质量</h6>
+                                    {% if prediction_result.predicted_quality == "高质量" %}
+                                    <div class="quality-badge badge-high display-5 mb-2">
+                                        <i class="fas fa-thumbs-up me-2"></i>{{ prediction_result.predicted_quality }}
+                                    </div>
+                                    <p class="text-success small mb-0">
+                                        <i class="fas fa-check-circle me-1"></i> 此评论被识别为高质量内容
+                                    </p>
+                                    {% else %}
+                                    <div class="quality-badge badge-low display-5 mb-2">
+                                        <i class="fas fa-exclamation-triangle me-2"></i>{{ prediction_result.predicted_quality }}
+                                    </div>
+                                    <p class="text-danger small mb-0">
+                                        <i class="fas fa-info-circle me-1"></i> 此评论被识别为低质量内容
+                                    </p>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <div class="card h-100">
+                                <div class="card-body text-center">
+                                    <h6 class="text-muted mb-3">评估置信度</h6>
+                                    <div class="display-4 fw-bold text-primary mb-2">
+                                        {{ prediction_result.confidence|floatformat:3 }}
+                                    </div>
+                                    <div class="progress" style="height: 12px;">
+                                        <div class="progress-bar bg-primary"
+                                             style="width: {{ prediction_result.confidence|floatformat:0 }}%"></div>
+                                    </div>
+                                    <p class="text-muted small mt-2 mb-0">
+                                        模型对此预测的把握程度
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 评论预览 -->
+                    <div class="mb-4">
+                        <h6><i class="fas fa-comment me-2"></i>评论内容</h6>
+                        <div class="bg-light p-3 rounded">
+                            <p class="mb-0">{{ prediction_result.text }}</p>
+                        </div>
+                    </div>
+
+                    <!-- 概率分布 -->
+                    <div class="mb-4">
+                        <h6 class="mb-3"><i class="fas fa-chart-pie me-2"></i>概率分布</h6>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <div class="d-flex justify-content-between align-items-center mb-3">
+                                            <div>
+                                                <span class="fw-bold">低质量概率</span>
+                                                <span class="badge bg-danger ms-2">{{ prediction_result.probabilities.低质量|floatformat:3 }}</span>
+                                            </div>
+                                            <div class="text-end">
+                                                <span class="h5">{{ prediction_result.probabilities.低质量|floatformat:1 }}%</span>
+                                            </div>
+                                        </div>
+                                        <div class="progress" style="height: 15px;">
+                                            <div class="progress-bar bg-danger"
+                                                 style="width: {{ prediction_result.probabilities.低质量|floatformat:1 }}%"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <div class="d-flex justify-content-between align-items-center mb-3">
+                                            <div>
+                                                <span class="fw-bold">高质量概率</span>
+                                                <span class="badge bg-success ms-2">{{ prediction_result.probabilities.高质量|floatformat:3 }}</span>
+                                            </div>
+                                            <div class="text-end">
+                                                <span class="h5">{{ prediction_result.probabilities.高质量|floatformat:1 }}%</span>
+                                            </div>
+                                        </div>
+                                        <div class="progress" style="height: 15px;">
+                                            <div class="progress-bar bg-success"
+                                                 style="width: {{ prediction_result.probabilities.高质量|floatformat:1 }}%"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 可视化图表 -->
+                    <div class="mb-4">
+                        <h6><i class="fas fa-chart-bar me-2"></i>概率可视化</h6>
+                        <div id="probabilityChart" class="chart-container" style="min-height: 300px;"></div>
+                    </div>
+
+                    <!-- 质量说明 -->
+                    <div class="alert {% if prediction_result.predicted_quality == '高质量' %}alert-success{% else %}alert-warning{% endif %}">
+                        <h6><i class="fas fa-info-circle me-2"></i>质量说明</h6>
+                        {% if prediction_result.predicted_quality == '高质量' %}
+                        <p class="mb-2">此评论被识别为高质量内容，通常具有以下特征：</p>
+                        <ul class="mb-0">
+                            <li>内容详实，信息量大，具有实际价值</li>
+                            <li>逻辑清晰，观点明确，论证充分</li>
+                            <li>语言表达准确，专业术语使用恰当</li>
+                            <li>对问题有实质性帮助，能够启发思考</li>
+                        </ul>
+                        {% else %}
+                        <p class="mb-2">此评论被识别为低质量内容，可能存在以下情况：</p>
+                        <ul class="mb-0">
+                            <li>内容过于简单或空洞，缺乏实质性信息</li>
+                            <li>可能存在情绪化表达，缺乏理性分析</li>
+                            <li>语言表达模糊，逻辑不够清晰</li>
+                            <li>对问题的帮助有限，价值不高</li>
+                        </ul>
+                        {% endif %}
+                    </div>
+
+                    <!-- 操作按钮 -->
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <button type="button" class="btn btn-outline-primary" onclick="window.location.reload()">
+                                <i class="fas fa-redo me-2"></i>重新评估
+                            </button>
+                            <button type="button" id="shareBtn" class="btn btn-outline-info ms-2">
+                                <i class="fas fa-share-alt me-2"></i>分享结果
+                            </button>
+                        </div>
+                        <div>
+                            <button type="button" class="btn btn-primary" onclick="window.print()">
+                                <i class="fas fa-print me-2"></i>打印结果
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <!-- 最近预测 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-history me-2"></i>最近评估</h5>
+            </div>
+            <div class="card-body" style="max-height: 400px; overflow-y: auto;">
+                {% if recent_predictions %}
+                {% for comment in recent_predictions %}
+                <div class="border-bottom pb-3 mb-3">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <small class="text-muted">{{ comment.created_at|date:"m-d H:i" }}</small>
+                        {% if comment.predicted_quality == "高质量" %}
+                        <span class="quality-badge badge-high">{{ comment.predicted_quality }}</span>
+                        {% else %}
+                        <span class="quality-badge badge-low">{{ comment.predicted_quality }}</span>
+                        {% endif %}
+                    </div>
+                    <p class="mb-1 text-truncate" title="{{ comment.content }}">
+                        {{ comment.content|truncatechars:80 }}
+                    </p>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <small class="text-muted">置信度: {{ comment.confidence|floatformat:2 }}</small>
+                        <button class="btn btn-sm btn-outline-secondary"
+                                onclick="loadComment('{{ comment.content|escapejs }}')">
+                            复用
+                        </button>
+                    </div>
+                </div>
+                {% endfor %}
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">暂无评估记录</p>
+                    <a href="{% url 'comment_quality:index' %}" class="btn btn-sm btn-outline-primary">
+                        开始第一次评估
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- 使用提示 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-lightbulb me-2"></i>使用提示</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li class="mb-3">
+                        <div class="d-flex">
+                            <i class="fas fa-check text-success me-2 mt-1"></i>
+                            <div>
+                                <span class="fw-bold">输入完整内容</span>
+                                <p class="text-muted small mb-0">输入完整的评论内容以获得更准确的预测</p>
+                            </div>
+                        </div>
+                    </li>
+                    <li class="mb-3">
+                        <div class="d-flex">
+                            <i class="fas fa-check text-success me-2 mt-1"></i>
+                            <div>
+                                <span class="fw-bold">关注置信度</span>
+                                <p class="text-muted small mb-0">置信度越高，模型预测越可靠</p>
+                            </div>
+                        </div>
+                    </li>
+                    <li class="mb-3">
+                        <div class="d-flex">
+                            <i class="fas fa-check text-success me-2 mt-1"></i>
+                            <div>
+                                <span class="fw-bold">理解概率分布</span>
+                                <p class="text-muted small mb-0">概率分布显示了模型对不同类别的判断倾向</p>
+                            </div>
+                        </div>
+                    </li>
+                    <li>
+                        <div class="d-flex">
+                            <i class="fas fa-check text-success me-2 mt-1"></i>
+                            <div>
+                                <span class="fw-bold">批量处理</span>
+                                <p class="text-muted small mb-0">如需处理大量评论，请使用批量预测功能</p>
+                            </div>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- 模型信息 -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-cogs me-2"></i>模型信息</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <span class="fw-bold">当前模型:</span>
+                    <span class="float-end">{{ model_info.method_name|default:"综合得分法" }}</span>
+                </div>
+                <div class="mb-3">
+                    <span class="fw-bold">准确率:</span>
+                    <span class="float-end">{{ model_info.accuracy|default:"0.853"|slice:":5" }}</span>
+                </div>
+                <div class="mb-3">
+                    <span class="fw-bold">加权F1:</span>
+                    <span class="float-end">{{ model_info.f1_weighted|default:"0.847"|slice:":5" }}</span>
+                </div>
+                <div class="mb-3">
+                    <span class="fw-bold">运行设备:</span>
+                    <span class="float-end">{{ model_info.device|default:"CPU" }}</span>
+                </div>
+                <div class="mb-3">
+                    <span class="fw-bold">最后更新:</span>
+                    <span class="float-end">{{ model_info.last_updated|default:"2026-01-15" }}</span>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // 字符计数器
+        const textarea = document.getElementById('commentContent');
+        const charCount = document.getElementById('charCount');
+
+        if (textarea && charCount) {
+            textarea.addEventListener('input', function() {
+                charCount.textContent = this.value.length;
+            });
+            // 初始计数
+            charCount.textContent = textarea.value.length;
+        }
+
+        // 置信阈值滑块
+        const thresholdSlider = document.getElementById('confidenceThreshold');
+        const thresholdValue = document.getElementById('thresholdValue');
+
+        if (thresholdSlider && thresholdValue) {
+            thresholdSlider.addEventListener('input', function() {
+                thresholdValue.textContent = parseFloat(this.value).toFixed(2);
+            });
+        }
+
+        // 清空按钮
+        document.getElementById('clearBtn').addEventListener('click', function() {
+            if (confirm('确定要清空评论内容吗？')) {
+                textarea.value = '';
+                charCount.textContent = '0';
+            }
+        });
+
+        // 加载示例按钮
+        document.getElementById('sampleBtn').addEventListener('click', function() {
+            const samples = [
+                "从经济学角度分析，这个问题涉及到供需关系和市场机制。在当前的经济环境下，供给侧结构性改革是关键，而需求侧的稳定增长也不可忽视。两者之间的平衡点需要根据具体行业特点来调整。",
+                "哈哈哈，说的对！",
+                "作为一个从业多年的专业人士，我认为这个问题的关键在于系统架构的设计。微服务架构虽然灵活，但也会带来复杂性。单体应用易于部署维护，但扩展性有限。具体选择需要根据业务规模和团队能力来决定。",
+                "不懂",
+                "这篇文章的观点很新颖，数据支持也很充分。作者从多个维度分析了问题，特别是对历史数据的回溯分析很有说服力。不过，在政策建议部分可能还需要考虑实际执行的可行性。"
+            ];
+
+            const randomSample = samples[Math.floor(Math.random() * samples.length)];
+            textarea.value = randomSample;
+            charCount.textContent = randomSample.length;
+        });
+
+        // 加载历史评论
+        window.loadComment = function(content) {
+            textarea.value = content;
+            charCount.textContent = content.length;
+            textarea.focus();
+        };
+
+        // 分享按钮
+        const shareBtn = document.getElementById('shareBtn');
+        if (shareBtn) {
+            shareBtn.addEventListener('click', function() {
+                if (navigator.share) {
+                    navigator.share({
+                        title: '知乎评论质量评估结果',
+                        text: '我刚刚使用知乎评论质量评估系统分析了评论质量，点击查看详细结果。',
+                        url: window.location.href
+                    });
+                } else {
+                    navigator.clipboard.writeText(window.location.href).then(() => {
+                        alert('链接已复制到剪贴板！');
+                    });
+                }
+            });
+        }
+
+        // 如果有预测结果，生成图表
+        {% if prediction_result %}
+        const probabilityData = [{
+            x: ['低质量', '高质量'],
+            y: [
+                {{ prediction_result.probabilities.低质量 }},
+                {{ prediction_result.probabilities.高质量 }}
+            ],
+            type: 'bar',
+            marker: {
+                color: ['#FF6B6B', '#4ECDC4'],
+                line: {
+                    color: ['#FF5252', '#26A69A'],
+                    width: 2
+                },
+                opacity: 0.8
+            },
+            text: [
+                '{{ prediction_result.probabilities.低质量|floatformat:1 }}%',
+                '{{ prediction_result.probabilities.高质量|floatformat:1 }}%'
+            ],
+            textposition: 'auto',
+            textfont: {
+                size: 14,
+                weight: 'bold'
+            },
+            hovertemplate: '%{x}: %{y:.2f} <extra></extra>',
+            animation: {
+                duration: 1000
+            }
+        }];
+
+        const probabilityLayout = {
+            title: {
+                text: '评论质量概率分布',
+                font: {
+                    size: 16,
+                    weight: 'bold'
+                }
+            },
+            xaxis: {
+                title: {
+                    text: '质量类别',
+                    font: {
+                        size: 14
+                    }
+                },
+                tickfont: {
+                    size: 12
+                }
+            },
+            yaxis: {
+                title: {
+                    text: '概率',
+                    font: {
+                        size: 14
+                    }
+                },
+                range: [0, 1],
+                tickfont: {
+                    size: 12
+                },
+                tickformat: '.2f'
+            },
+            paper_bgcolor: 'rgba(0,0,0,0)',
+            plot_bgcolor: 'rgba(0,0,0,0)',
+            margin: {
+                l: 60,
+                r: 20,
+                t: 50,
+                b: 60
+            },
+            height: 300,
+            showlegend: false,
+            hovermode: 'closest'
+        };
+
+        // 生成图表
+        Plotly.newPlot('probabilityChart', probabilityData, probabilityLayout, {
+            responsive: true,
+            displayModeBar: true
+        });
+
+        // 添加动画效果
+        setTimeout(() => {
+            Plotly.animate('probabilityChart', {
+                data: [{
+                    y: [
+                        {{ prediction_result.probabilities.低质量 }},
+                        {{ prediction_result.probabilities.高质量 }}
+                    ]
+                }],
+                traces: [0],
+                layout: {}
+            }, {
+                transition: {
+                    duration: 1000,
+                    easing: 'cubic-in-out'
+                },
+                frame: {
+                    duration: 1000
+                }
+            });
+        }, 500);
+        {% endif %}
+    });
+</script>
+{% endblock %}
